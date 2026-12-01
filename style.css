@@ -1084,73 +1084,29 @@ body.selector-mode-active .photo-frame-widget {
 }
 
 /* =========================================================
-   PERBAIKAN RESPONSIVE DESKTOP: MEDIA DI KIRI, TEKS DI KANAN
+   RESPONSIVE CLEAN FIX (MENJAGA SUSUNAN ASLI SEMUA DEVICE)
    ========================================================= */
+.media-preview-box img {
+  width: 100%;
+  max-height: 280px;
+  object-fit: contain;
+  background: rgba(8, 12, 20, 0.45);
+}
+
 @media (min-width: 769px) {
-  /* Perlebar area utama di desktop */
-  #dynamic-sections-container,
-  .canvas-area,
-  main {
-    max-width: 1120px !important;
-    margin-left: auto !important;
-    margin-right: auto !important;
-    padding-left: 1.5rem !important;
-    padding-right: 1.5rem !important;
+  /* Jaga agar grid kartu 2-3 kolom sejajar rapi & tidak bertumpuk */
+  .grid-cards {
+    grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+    align-items: stretch;
   }
 
-  /* Susun elemen berurutan ke bawah tanpa tumpang tindih */
-  .cms-item,
-  .custom-card,
-  [data-item-id] {
-    position: relative !important;
-    left: auto !important;
-    top: auto !important;
-    transform: none !important;
-    width: 100% !important;
-    height: auto !important;
-    min-height: unset !important;
-    margin-bottom: 1.75rem !important;
-    overflow: visible !important;
-  }
-
-  /* Bagi 2 kolom hanya pada kartu yang memiliki lebih dari 1 blok anak (Media + Teks) */
-  .media-card:has(> :nth-child(2)),
-  [data-item-id]:has(> :nth-child(2)) {
-    display: grid !important;
-    grid-template-columns: 44% 1fr !important;
-    gap: 1.75rem !important;
-    align-items: center !important;
-    padding: 1.5rem !important;
-  }
-
-  /* Blok anak pertama (Kotak Gambar / Preview PDF) -> Kolom 1 (Kiri) */
-  .media-card:has(> :nth-child(2)) > :first-child,
-  [data-item-id]:has(> :nth-child(2)) > :first-child {
-    grid-column: 1 !important;
-    grid-row: 1 !important;
-    width: 100% !important;
-    height: auto !important;
-    max-height: 380px !important;
-    margin: 0 !important;
-  }
-
-  /* Pastikan gambar di dalam blok kiri tampil penuh dan tidak terpotong */
-  .media-card > :first-child img,
-  [data-item-id] > :first-child img {
-    width: 100% !important;
-    max-height: 360px !important;
-    height: auto !important;
-    object-fit: contain !important;
-    border-radius: 12px !important;
-  }
-
-  /* Blok anak terakhir (Judul, Deskripsi, Tombol Link) -> Kolom 2 (Kanan) */
-  .media-card:has(> :nth-child(2)) > :last-child,
-  [data-item-id]:has(> :nth-child(2)) > :last-child {
-    grid-column: 2 !important;
-    grid-row: 1 !important;
-    width: 100% !important;
-    padding: 0 !important;
-    margin: 0 !important;
+  /* Kartu horizontal (tpl-horizontal / tpl-bento) otomatis media kiri & teks kanan */
+  .media-card.tpl-horizontal,
+  .media-card.tpl-bento {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 44% 1fr;
+    gap: 1.5rem;
+    align-items: center;
   }
 }
