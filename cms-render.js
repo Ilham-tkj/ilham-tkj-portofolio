@@ -447,6 +447,8 @@ function getCanvasScaleFactor(el) {
 
 function applyElementStyles() {
   const styles = appData.elementStyles || {};
+  const isDesktop = window.innerWidth >= 769;
+
   Object.keys(styles).forEach(targetId => {
     const st = styles[targetId];
     const el = document.getElementById(targetId);
@@ -476,14 +478,16 @@ function applyElementStyles() {
       el.style.minHeight = '';
     }
 
+    // Batasi pergeseran koordinat manual agar tidak menumpuk elemen lain saat pindah ke layar desktop
     const rawTx = st.txNorm !== undefined ? Math.round(st.txNorm * scale) : (st.tx || 0);
     const rawTy = st.tyNorm !== undefined ? Math.round(st.tyNorm * scale) : (st.ty || 0);
 
-    if (rawTx || rawTy) {
+    if (!isDesktop && (rawTx || rawTy)) {
       el.style.position = 'relative';
       el.style.left = rawTx + 'px';
       el.style.top = rawTy + 'px';
     } else {
+      el.style.position = '';
       el.style.left = '';
       el.style.top = '';
     }
