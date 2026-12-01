@@ -1084,21 +1084,22 @@ body.selector-mode-active .photo-frame-widget {
 }
 
 /* =========================================================
-   PERBAIKAN RESPONSIVE DESKTOP AGAR SUSUNAN TIDAK BERTUMPUK
+   PERBAIKAN RESPONSIVE DESKTOP: KARTU HORIZONTAL (KIRI-KANAN)
    ========================================================= */
 @media (min-width: 769px) {
-  /* Batasi lebar area kanvas agar proporsional seperti tampilan terpusat & rapi */
+  /* Perlebar area utama di desktop */
   #dynamic-sections-container,
   .canvas-area,
   main {
-    max-width: 820px !important;
+    max-width: 1120px !important;
     margin-left: auto !important;
     margin-right: auto !important;
+    padding-left: 1.5rem !important;
+    padding-right: 1.5rem !important;
   }
 
-  /* Paksa semua elemen/kartu tersusun vertikal rapi & tinggi menyesuaikan isi */
+  /* Susun elemen berurutan ke bawah tanpa bertumpuk, dengan tinggi otomatis */
   .cms-item,
-  .media-card,
   .custom-card,
   [data-item-id] {
     position: relative !important;
@@ -1108,30 +1109,47 @@ body.selector-mode-active .photo-frame-widget {
     width: 100% !important;
     height: auto !important;
     min-height: unset !important;
-    margin-bottom: 1.5rem !important;
-    display: flex !important;
-    flex-direction: column !important;
+    margin-bottom: 1.75rem !important;
     overflow: visible !important;
   }
 
-  /* Pastikan gambar & pratinjau PDF di dalam kartu tampil penuh tanpa terpotong */
-  .media-card img,
-  .media-preview,
-  .media-card iframe,
-  [data-item-id] img {
+  /* Khusus kartu media: bagi 2 kolom (Media di Kiri, Teks di Kanan) */
+  .media-card,
+  [data-item-id]:has(img),
+  [data-item-id]:has(iframe),
+  [data-item-id]:has(.media-preview) {
+    display: grid !important;
+    grid-template-columns: 44% 1fr !important;
+    gap: 1.75rem !important;
+    align-items: center !important;
+    padding: 1.5rem !important;
+  }
+
+  /* Posisikan kolom media (gambar/PDF/preview) di sebelah kiri */
+  .media-card > img,
+  .media-card > iframe,
+  .media-card > .media-preview,
+  [data-item-id] > img,
+  [data-item-id] > iframe,
+  [data-item-id] > .media-preview {
+    grid-column: 1 !important;
     width: 100% !important;
-    max-height: 560px !important;
+    max-height: 360px !important;
     height: auto !important;
     object-fit: contain !important;
-    border-radius: 12px;
-    margin-bottom: 1rem;
+    border-radius: 12px !important;
+    margin: 0 !important;
   }
 
-  /* Rapikan area teks di dalam kartu */
-  .media-info,
-  .card-content {
+  /* Posisikan kolom teks/deskripsi di sebelah kanan */
+  .media-card > .media-info,
+  .media-card > .card-content,
+  .media-card > div:not(.media-preview),
+  [data-item-id] > .media-info,
+  [data-item-id] > .card-content,
+  [data-item-id] > div:not(.media-preview) {
+    grid-column: 2 !important;
     width: 100% !important;
-    padding: 0.5rem 0 !important;
+    padding: 0 !important;
   }
 }
-
