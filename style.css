@@ -1082,3 +1082,56 @@ body.editor-active .page-length-bar {
 body.selector-mode-active .photo-frame-widget {
   cursor: grab;
 }
+
+/* =========================================================
+   PERBAIKAN RESPONSIVE DESKTOP AGAR SUSUNAN TIDAK BERTUMPUK
+   ========================================================= */
+@media (min-width: 769px) {
+  /* Batasi lebar area kanvas agar proporsional seperti tampilan terpusat & rapi */
+  #dynamic-sections-container,
+  .canvas-area,
+  main {
+    max-width: 820px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+
+  /* Paksa semua elemen/kartu tersusun vertikal rapi & tinggi menyesuaikan isi */
+  .cms-item,
+  .media-card,
+  .custom-card,
+  [data-item-id] {
+    position: relative !important;
+    left: auto !important;
+    top: auto !important;
+    transform: none !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: unset !important;
+    margin-bottom: 1.5rem !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: visible !important;
+  }
+
+  /* Pastikan gambar & pratinjau PDF di dalam kartu tampil penuh tanpa terpotong */
+  .media-card img,
+  .media-preview,
+  .media-card iframe,
+  [data-item-id] img {
+    width: 100% !important;
+    max-height: 560px !important;
+    height: auto !important;
+    object-fit: contain !important;
+    border-radius: 12px;
+    margin-bottom: 1rem;
+  }
+
+  /* Rapikan area teks di dalam kartu */
+  .media-info,
+  .card-content {
+    width: 100% !important;
+    padding: 0.5rem 0 !important;
+  }
+}
+
