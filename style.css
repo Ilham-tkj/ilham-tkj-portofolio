@@ -1084,7 +1084,7 @@ body.selector-mode-active .photo-frame-widget {
 }
 
 /* =========================================================
-   PERBAIKAN RESPONSIVE DESKTOP: KARTU HORIZONTAL (KIRI-KANAN)
+   PERBAIKAN RESPONSIVE DESKTOP: MEDIA DI KIRI, TEKS DI KANAN
    ========================================================= */
 @media (min-width: 769px) {
   /* Perlebar area utama di desktop */
@@ -1098,7 +1098,7 @@ body.selector-mode-active .photo-frame-widget {
     padding-right: 1.5rem !important;
   }
 
-  /* Susun elemen berurutan ke bawah tanpa bertumpuk, dengan tinggi otomatis */
+  /* Susun elemen berurutan ke bawah tanpa tumpang tindih */
   .cms-item,
   .custom-card,
   [data-item-id] {
@@ -1113,11 +1113,9 @@ body.selector-mode-active .photo-frame-widget {
     overflow: visible !important;
   }
 
-  /* Khusus kartu media: bagi 2 kolom (Media di Kiri, Teks di Kanan) */
-  .media-card,
-  [data-item-id]:has(img),
-  [data-item-id]:has(iframe),
-  [data-item-id]:has(.media-preview) {
+  /* Bagi 2 kolom hanya pada kartu yang memiliki lebih dari 1 blok anak (Media + Teks) */
+  .media-card:has(> :nth-child(2)),
+  [data-item-id]:has(> :nth-child(2)) {
     display: grid !important;
     grid-template-columns: 44% 1fr !important;
     gap: 1.75rem !important;
@@ -1125,31 +1123,34 @@ body.selector-mode-active .photo-frame-widget {
     padding: 1.5rem !important;
   }
 
-  /* Posisikan kolom media (gambar/PDF/preview) di sebelah kiri */
-  .media-card > img,
-  .media-card > iframe,
-  .media-card > .media-preview,
-  [data-item-id] > img,
-  [data-item-id] > iframe,
-  [data-item-id] > .media-preview {
+  /* Blok anak pertama (Kotak Gambar / Preview PDF) -> Kolom 1 (Kiri) */
+  .media-card:has(> :nth-child(2)) > :first-child,
+  [data-item-id]:has(> :nth-child(2)) > :first-child {
     grid-column: 1 !important;
+    grid-row: 1 !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: 380px !important;
+    margin: 0 !important;
+  }
+
+  /* Pastikan gambar di dalam blok kiri tampil penuh dan tidak terpotong */
+  .media-card > :first-child img,
+  [data-item-id] > :first-child img {
     width: 100% !important;
     max-height: 360px !important;
     height: auto !important;
     object-fit: contain !important;
     border-radius: 12px !important;
-    margin: 0 !important;
   }
 
-  /* Posisikan kolom teks/deskripsi di sebelah kanan */
-  .media-card > .media-info,
-  .media-card > .card-content,
-  .media-card > div:not(.media-preview),
-  [data-item-id] > .media-info,
-  [data-item-id] > .card-content,
-  [data-item-id] > div:not(.media-preview) {
+  /* Blok anak terakhir (Judul, Deskripsi, Tombol Link) -> Kolom 2 (Kanan) */
+  .media-card:has(> :nth-child(2)) > :last-child,
+  [data-item-id]:has(> :nth-child(2)) > :last-child {
     grid-column: 2 !important;
+    grid-row: 1 !important;
     width: 100% !important;
     padding: 0 !important;
+    margin: 0 !important;
   }
 }
