@@ -659,9 +659,13 @@ document.getElementById('save-admin-avatar-btn')?.addEventListener('click', () =
   const urlIn = document.getElementById('admin-avatar-url');
   const fileIn = document.getElementById('admin-avatar-file');
 
-  const commitAvatar = (finalUrl) => {
-    if (!finalUrl) return alert('Masukkan URL foto atau pilih gambar dari galeri.');
+  const commitAvatar = async (rawUrl) => {
+    if (!rawUrl) return alert('Masukkan URL foto atau pilih gambar dari galeri.');
+    const finalUrl = rawUrl.startsWith('data:image/')
+      ? await compressImageDataUrl(rawUrl, 320, 0.85)
+      : rawUrl;
     recordSnapshot();
+    appData.adminCreds = appData.adminCreds || {};
     appData.adminCreds.avatar = finalUrl;
     if (urlIn) urlIn.value = '';
     if (fileIn) fileIn.value = '';
@@ -680,18 +684,35 @@ document.getElementById('save-admin-avatar-btn')?.addEventListener('click', () =
 
 document.getElementById('reset-admin-avatar-btn')?.addEventListener('click', () => {
   recordSnapshot();
+  appData.adminCreds = appData.adminCreds || {};
   appData.adminCreds.avatar = '';
   persistAndRender();
   alert('Avatar tombol Login dikembalikan ke ikon bawaan.');
 });
 
-document.getElementById('save-admin-pass-btn')?.addEventListener('click', () => {
+document.getElementById('save-admin-pass-btn')?.addEventListener('click', async () => {
   const newPass = document.getElementById('new-admin-pass')?.value.trim() || '';
-  if (newPass.length < 3) return alert('Password minimal 3 karakter.');
-  appData.adminCreds.password = newPass;
-  document.getElementById('new-admin-pass').value = '';
-  persistAndRender();
-  alert('Password admin berhasil diperbarui!');
+  if (newPass.length < 6) return alert('Password Firebase minimal 6 karakter.');
+
+  const token = await getValidFirebaseToken();
+  if (!token) return alert('Sesi login tidak aktif. Silakan login ulang terlebih dahulu.');
+
+  try {
+    const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:update?key=${FIREBASE_WEB_API_KEY}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken: token, password: newPass, returnSecureToken: true })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || 'Gagal memperbarui password');
+
+    if (data.idToken) localStorage.setItem(FIREBASE_TOKEN_KEY, data.idToken);
+    if (data.refreshToken) localStorage.setItem(FIREBASE_REFRESH_KEY, data.refreshToken);
+    document.getElementById('new-admin-pass').value = '';
+    alert('Password akun Firebase Admin berhasil diperbarui!');
+  } catch (err) {
+    alert('Gagal mengganti password: ' + (err.message || 'Coba login ulang terlebih dahulu.'));
+  }
 });
 
 document.getElementById('logout-admin-btn')?.addEventListener('click', performAdminLogout);
@@ -813,8 +834,11 @@ document.getElementById('save-frame-btn')?.addEventListener('click', () => {
   const urlIn = document.getElementById('pf-img-url')?.value.trim() || '';
   const fileIn = document.getElementById('pf-img-file');
 
-  const commitFrame = (finalUrl) => {
-    if (!finalUrl) return alert('Masukkan URL gambar atau pilih foto dari perangkat.');
+  const commitFrame = async (rawUrl) => {
+    if (!rawUrl) return alert('Masukkan URL gambar atau pilih foto dari perangkat.');
+    const finalUrl = rawUrl.startsWith('data:image/')
+      ? await compressImageDataUrl(rawUrl, 800, 0.85)
+      : rawUrl;
     recordSnapshot();
     appData.photoFrames = appData.photoFrames || {};
     appData.photoFrames[hostId] = { shape, size, caption, url: finalUrl };
@@ -1004,23 +1028,14 @@ document.getElementById('save-media-card-btn')?.addEventListener('click', () => 
     const file = fileIn.files[0];
     if (file.type.startsWith('image/')) {
       const reader = new FileReader();
-      reader.onload = (evt) => {
-        const img = new Image();
-        img.onload = () => {
-          const maxW = 1200;
-          const scale = img.width > maxW ? maxW / img.width : 1;
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.round(img.width * scale);
-          canvas.height = Math.round(img.height * scale);
-          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-          commitCard(canvas.toDataURL('image/jpeg', 0.82), file.name);
-        };
-        img.src = String(evt.target?.result || '');
+      reader.onload = async (evt) => {
+        const compressed = await compressImageDataUrl(String(evt.target?.result || ''), 1200, 0.82);
+        commitCard(compressed, file.name);
       };
       reader.readAsDataURL(file);
     } else {
-      if (file.size > 4 * 1024 * 1024) {
-        return alert('Ukuran file PDF/Video maksimal 4 MB jika diunggah langsung. Untuk file lebih besar, unggah ke Google Drive lalu tempel link-nya di kolom URL.');
+      if (file.size > 1.5 * 1024 * 1024) {
+        return alert('Ukuran file PDF/Video maksimal 1.5 MB jika diunggah langsung agar penyimpanan lokal tidak penuh. Untuk file lebih besar, unggah ke Google Drive lalu tempel link-nya di kolom URL.');
       }
       const reader = new FileReader();
       reader.onload = (evt) => commitCard(String(evt.target?.result || ''), file.name);
@@ -1100,9 +1115,10 @@ document.getElementById('apply-bg-btn')?.addEventListener('click', () => {
   const fileIn = document.getElementById('bg-image-file');
   if (fileIn?.files?.[0]) {
     const reader = new FileReader();
-    reader.onload = (evt) => {
+    reader.onload = async (evt) => {
+      const compressed = await compressImageDataUrl(String(evt.target?.result || ''), 1280, 0.8);
       recordSnapshot();
-      appData.theme.bgImage = String(evt.target?.result || '');
+      appData.theme.bgImage = compressed;
       appData.theme.bgOpacity = 90;
       persistAndRender();
     };
@@ -1142,8 +1158,7 @@ document.getElementById('export-html-btn')?.addEventListener('click', async () =
     cloneDoc.querySelector('head')?.appendChild(styleTag);
   }
 
-  const finalHtml = '<!DOCTYPE html>
-' + cloneDoc.outerHTML;
+  const finalHtml = '<!DOCTYPE html>\n' + cloneDoc.outerHTML;
   const blob = new Blob([finalHtml], { type: 'text/html' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -1199,11 +1214,6 @@ contactForm?.addEventListener('submit', (e) => {
 // =========================================================
 // REAL-TIME CLOUD SYNC DENGAN FIREBASE AUTH TOKEN
 // =========================================================
-const FIREBASE_URL_KEY = 'hamz_firebase_db_url';
-const FIREBASE_TOKEN_KEY = 'hamz_fb_id_token';
-const FIREBASE_REFRESH_KEY = 'hamz_fb_refresh_token';
-const FIREBASE_DIRTY_KEY = 'hamz_firebase_local_dirty';
-
 const DEFAULT_FIREBASE_URL = 'https://ilham-portofolio-b57dc-default-rtdb.asia-southeast1.firebasedatabase.app';
 const FIREBASE_WEB_API_KEY = 'AIzaSyCmlrxwQ1QJHne8dRFHopk2OZUWiPRodQ0';
 
@@ -1268,8 +1278,10 @@ async function runCloudPush() {
     const token = await getValidFirebaseToken();
     if (!token) {
       isAdminLoggedIn = false;
+      isEditorActive = false;
       clearAdminSession();
       renderNavigation();
+      syncEditorModeAttributes();
       document.getElementById('admin-login-modal')?.classList.remove('hidden');
       throw new Error('Sesi Firebase belum aktif. Silakan login ulang di popup.');
     }

@@ -2,11 +2,13 @@
 /* eslint-disable */
 const STORAGE_KEY = 'hamz_modular_cms_v7';
 const ADMIN_AUTH_KEY = 'hamz_admin_session_persist';
+const FIREBASE_URL_KEY = 'hamz_firebase_db_url';
+const FIREBASE_TOKEN_KEY = 'hamz_fb_id_token';
+const FIREBASE_REFRESH_KEY = 'hamz_fb_refresh_token';
+const FIREBASE_DIRTY_KEY = 'hamz_firebase_local_dirty';
 
 let appData = {
   adminCreds: {
-    username: 'admin',
-    password: '123',
     avatar: ''
   },
   texts: {},
@@ -32,6 +34,7 @@ let appData = {
   elementStyles: {},
   photoFrames: {},
   hiddenBlocks: [],
+  pageHeights: {},
   mediaCards: [
     {
       id: 'mc-default-1',
@@ -94,7 +97,7 @@ const FONT_STACKS = {
 
 let undoStack = [];
 let redoStack = [];
-let isAdminLoggedIn = localStorage.getItem(ADMIN_AUTH_KEY) === '1';
+let isAdminLoggedIn = localStorage.getItem(ADMIN_AUTH_KEY) === '1' && Boolean(localStorage.getItem(FIREBASE_REFRESH_KEY) || localStorage.getItem(FIREBASE_TOKEN_KEY));
 let isEditorActive = isAdminLoggedIn;
 let isSelectorMode = false;
 let currentPageId = 'beranda';
@@ -184,4 +187,33 @@ function openLightbox(kind, src, caption) {
   modal.classList.remove('hidden');
 }
 
-window.HAMZ_CORE = { STORAGE_KEY, ADMIN_AUTH_KEY, THEME_PRESETS, recordSnapshot, applyTheme, getYouTubeEmbed, openLightbox };
+function compressImageDataUrl(dataUrl, maxW = 1280, quality = 0.82) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = img.width > maxW ? maxW / img.width : 1;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+window.HAMZ_CORE = {
+  STORAGE_KEY,
+  ADMIN_AUTH_KEY,
+  FIREBASE_URL_KEY,
+  FIREBASE_TOKEN_KEY,
+  FIREBASE_REFRESH_KEY,
+  FIREBASE_DIRTY_KEY,
+  THEME_PRESETS,
+  recordSnapshot,
+  applyTheme,
+  getYouTubeEmbed,
+  openLightbox,
+  compressImageDataUrl
+};

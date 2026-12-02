@@ -68,7 +68,7 @@ function renderNavigation() {
     li.className = 'nav-group';
 
     const row = document.createElement('div');
-    row.className = 'nav-item-row';
+    row.className = 'nav-main-row' + (page.id === currentPageId ? ' active' : '');
 
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -78,7 +78,7 @@ function renderNavigation() {
 
     btn.addEventListener('input', () => {
       page.title = btn.textContent?.trim() || page.title;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch {}
       if (typeof pushDataToFirebase === 'function') pushDataToFirebase();
     });
 
@@ -117,10 +117,10 @@ function renderNavigation() {
     const li = document.createElement('li');
     li.className = 'nav-group';
     const row = document.createElement('div');
-    row.className = 'nav-item-row';
+    row.className = 'nav-main-row';
 
     const a = document.createElement('a');
-    a.className = 'nav-custom-link';
+    a.className = 'nav-page-btn topbar-custom-link';
     a.href = link.url;
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
@@ -149,7 +149,7 @@ function renderNavigation() {
     loginLi.className = 'nav-admin-login-item';
     const loginBtn = document.createElement('button');
     loginBtn.type = 'button';
-    loginBtn.className = 'nav-login-icon-btn';
+    loginBtn.className = 'topbar-avatar-btn nav-login-icon-btn';
     loginBtn.title = 'Login Admin Studio';
     loginBtn.setAttribute('aria-label', 'Login Admin Studio');
 
@@ -162,7 +162,8 @@ function renderNavigation() {
 
     loginBtn.addEventListener('click', () => {
       document.getElementById('nav-links')?.classList.remove('active');
-      document.getElementById('admin-login-error').textContent = '';
+      const errEl = document.getElementById('admin-login-error');
+      if (errEl) errEl.textContent = '';
       document.getElementById('admin-login-modal')?.classList.remove('hidden');
     });
     loginLi.appendChild(loginBtn);
@@ -209,9 +210,12 @@ function switchPage(pageId, scrollToTop = true) {
     sec.classList.toggle('active', sec.dataset.pageId === currentPageId);
   });
 
-  document.querySelectorAll('.nav-page-btn').forEach((btn, idx) => {
+  document.querySelectorAll('.nav-main-row').forEach((row, idx) => {
     const pg = appData.pages[idx];
-    if (pg) btn.classList.toggle('active', pg.id === currentPageId);
+    if (pg) {
+      row.classList.toggle('active', pg.id === currentPageId);
+      row.querySelector('.nav-page-btn')?.classList.toggle('active', pg.id === currentPageId);
+    }
   });
 
   renderSubNavPills();
@@ -295,7 +299,7 @@ function renderMediaCards() {
 
     const tpl = card.template || 'fullbleed';
     const el = document.createElement('article');
-    el.className = `glass-card media-card tpl-${tpl}`;
+    el.className = `glass-card float-hover media-card tpl-${tpl}`;
     el.id = card.id;
 
     let mediaHtml = '';
@@ -311,34 +315,34 @@ function renderMediaCards() {
       const viewBtn = isPdf
         ? `<button type="button" class="btn primary sm" data-lightbox="pdf" data-src="${card.mediaUrl}" data-cap="${card.fileName || card.title}">👁️ Lihat PDF</button>`
         : '';
-      mediaHtml = `<div class="file-chip"><span>📄 ${card.fileName || 'Dokumen Tugas'}</span><div>${viewBtn} <a href="${card.mediaUrl}" download="${card.fileName || 'tugas'}" class="btn secondary sm">⬇️ Unduh</a></div></div>`;
+      mediaHtml = `<div class="file-chip"><span>📄 ${card.fileName || 'Dokumen Tugas'}</span><div class="media-card-actions">${viewBtn}<a href="${card.mediaUrl}" download="${card.fileName || 'tugas'}" class="btn secondary sm">⬇️ Unduh</a></div></div>`;
     }
 
     const tagsArray = (card.badge || '').split(',').map(t => t.trim()).filter(Boolean);
     const pillsHtml = tagsArray.length > 0
-      ? `<div class="card-pills-row">${tagsArray.map(t => `<span class="tech-pill">${t}</span>`).join('')}</div>`
+      ? `<div class="term-tags">${tagsArray.map(t => `<span class="badge">${t}</span>`).join('')}</div>`
       : '';
 
     const linkHtml = card.linkUrl
-      ? `<div class="card-footer-action"><a href="${card.linkUrl}" target="_blank" rel="noopener noreferrer" class="btn secondary sm">${card.linkLabel || 'Buka Link'} ↗</a></div>`
+      ? `<div class="media-card-actions"><a href="${card.linkUrl}" target="_blank" rel="noopener noreferrer" class="btn secondary sm">${card.linkLabel || 'Buka Link'} ↗</a></div>`
       : '';
 
     const toolsHtml = `
       <div class="card-editor-tools">
-        <button type="button" class="btn secondary sm" data-edit-mc="${card.id}">✏️ Edit</button>
-        <button type="button" class="btn danger sm" data-del-mc="${card.id}">🗑️</button>
+        <button type="button" class="mini-tool-btn clone" data-edit-mc="${card.id}">✏️ Edit</button>
+        <button type="button" class="mini-tool-btn del" data-del-mc="${card.id}">🗑️</button>
       </div>
     `;
 
     if (tpl === 'terminal') {
       el.innerHTML = `
-        <div class="terminal-header">
-          <div class="term-dots"><span></span><span></span><span></span></div>
+        <div class="term-topbar">
+          <div class="term-dots"><span style="background:#ef4444;"></span><span style="background:#f59e0b;"></span><span style="background:#10b981;"></span></div>
           <span class="term-filename">${card.fileName || 'task_log.sh'}</span>
         </div>
         ${mediaHtml}
-        <div class="media-card-body">
-          <h3><span class="term-prompt">&gt;_</span> ${card.title}</h3>
+        <div class="term-content-pad">
+          <h3><span style="color:var(--accent);font-family:monospace;">&gt;_</span> ${card.title}</h3>
           <p>${card.desc}</p>
           ${pillsHtml}
           ${linkHtml}
@@ -347,39 +351,29 @@ function renderMediaCards() {
       `;
     } else if (tpl === 'quote') {
       el.innerHTML = `
-        <div class="media-card-body">
-          <div class="quote-mark">“</div>
-          <p class="quote-text">${card.desc}</p>
-          <h3 class="quote-author">— ${card.title}</h3>
-          ${pillsHtml}
-          ${linkHtml}
-          ${toolsHtml}
-        </div>
+        <p>${card.desc}</p>
+        <h3>${card.title}</h3>
+        ${pillsHtml}
+        ${linkHtml}
+        ${toolsHtml}
       `;
     } else if (tpl === 'announcement') {
       el.innerHTML = `
-        <div class="media-card-body">
-          <div class="announce-top">
-            <span class="announce-badge">📢 INFO / PENGUMUMAN</span>
-            ${pillsHtml}
-          </div>
-          <h3>${card.title}</h3>
-          <p>${card.desc}</p>
-          ${mediaHtml}
-          ${linkHtml}
-          ${toolsHtml}
-        </div>
+        ${pillsHtml}
+        <h3>${card.title}</h3>
+        <p>${card.desc}</p>
+        ${mediaHtml}
+        ${linkHtml}
+        ${toolsHtml}
       `;
     } else if (tpl === 'editorial') {
       el.innerHTML = `
-        <div class="media-card-body">
-          ${pillsHtml}
-          <h3 class="editorial-title">${card.title}</h3>
-          <p class="editorial-desc">${card.desc}</p>
-          ${mediaHtml}
-          ${linkHtml}
-          ${toolsHtml}
-        </div>
+        ${pillsHtml}
+        <h3>${card.title}</h3>
+        <p>${card.desc}</p>
+        ${mediaHtml}
+        ${linkHtml}
+        ${toolsHtml}
       `;
     } else {
       el.innerHTML = `
@@ -451,7 +445,6 @@ function getCanvasScaleFactor(el) {
 
 function applyElementStyles() {
   const styles = appData.elementStyles || {};
-  const isDesktop = window.innerWidth >= 769;
 
   Object.keys(styles).forEach(targetId => {
     const st = styles[targetId];
@@ -482,11 +475,10 @@ function applyElementStyles() {
       el.style.minHeight = '';
     }
 
-    // Batasi pergeseran koordinat manual agar tidak menumpuk elemen lain saat pindah ke layar desktop
     const rawTx = st.txNorm !== undefined ? Math.round(st.txNorm * scale) : (st.tx || 0);
     const rawTy = st.tyNorm !== undefined ? Math.round(st.tyNorm * scale) : (st.ty || 0);
 
-    if (!isDesktop && (rawTx || rawTy)) {
+    if (rawTx || rawTy) {
       el.style.position = 'relative';
       el.style.left = rawTx + 'px';
       el.style.top = rawTy + 'px';
@@ -567,6 +559,11 @@ function syncEditorModeAttributes() {
     selBtn.textContent = isSelectorMode ? '✅ Selector ON' : '🎯 Selector';
   }
 
+  const drawerSelBtn = document.getElementById('drawer-selector-btn');
+  if (drawerSelBtn) {
+    drawerSelBtn.textContent = isSelectorMode ? '✅ Matikan Selector' : '🎯 Aktifkan Selector';
+  }
+
   if (!isEditorActive || !isSelectorMode) {
     document.querySelectorAll('.inspected-selected').forEach(el => el.classList.remove('inspected-selected'));
     document.querySelectorAll('.canva-resize-overlay').forEach(el => el.remove());
@@ -581,4 +578,3 @@ function syncEditorModeAttributes() {
     el.setAttribute('contenteditable', isEditorActive && !isSelectorMode ? 'true' : 'false');
   });
 }
-
