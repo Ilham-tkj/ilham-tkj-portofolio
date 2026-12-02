@@ -1245,16 +1245,27 @@ async function runCloudPush() {
 
   try {
     const token = await getValidFirebaseToken();
-    if (!token) throw new Error('Tidak ada token login Firebase. Silakan login admin terlebih dahulu.');
+    if (!token) {
+      // Jika status lokal logged-in tapi token Firebase kosong, minta login ulang agar dapat token
+      isAdminLoggedIn = false;
+      clearAdminSession();
+      renderNavigation();
+      document.getElementById('admin-login-modal')?.classList.remove('hidden');
+      throw new Error('Sesi Firebase belum aktif. Silakan login ulang di popup.');
+    }
 
-    // Ambil snapshot setelah token tersedia agar data yang dikirim paling mutakhir.
     const safePayload = JSON.parse(JSON.stringify(appData));
     delete safePayload.adminCreds;
+
+    const payloadStr = JSON.stringify(safePayload);
+    if (payloadStr.length > 9_500_000) {
+      throw new Error('Ukuran total data/file terlalu besar (>9.5MB). Gunakan link URL untuk file besar.');
+    }
 
     const res = await fetch(`${baseUrl}/portfolioData.json?auth=${encodeURIComponent(token)}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(safePayload)
+      body: payloadStr
     });
     if (!res.ok) {
       const detail = await res.text().catch(() => '');
@@ -1264,11 +1275,11 @@ async function runCloudPush() {
     if (versionAtStart === cloudEditVersion) {
       localStorage.removeItem(FIREBASE_DIRTY_KEY);
       const now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      setCloudStatusText(`☁️ Tersimpan di Cloud (${now})`);
+      setCloudStatusText(`🔒 Tersimpan di Cloud (${now})`);
     }
   } catch (err) {
     console.error('Firebase push error:', err);
-    setCloudStatusText(`⚠️ Gagal menyimpan: ${err.message || 'Periksa koneksi dan izin Firebase.'}`, true);
+    setCloudStatusText(`⚠️ Gagal menyimpan: ${err.message || 'Periksa koneksi & izin Firebase.'}`, true);
   } finally {
     cloudPushRunning = false;
     if (versionAtStart !== cloudEditVersion) scheduleCloudPush(250);
