@@ -379,7 +379,7 @@ function attachCanvaResizeHandles(el) {
         h.removeEventListener('pointermove', onMove);
         h.removeEventListener('pointerup', onUp);
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch {}
-        if (typeof pushDataToFirebase === 'function') pushDataToFirebase();
+        if (typeof pushDataToFirebase === 'function') pushDataToFirebase(true);
       };
 
       h.addEventListener('pointermove', onMove);
@@ -482,7 +482,7 @@ document.addEventListener('pointerup', () => {
       }
     } else {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch {}
-      if (typeof pushDataToFirebase === 'function') pushDataToFirebase();
+      if (typeof pushDataToFirebase === 'function') pushDataToFirebase(true);
     }
   }
 
@@ -1148,7 +1148,7 @@ document.getElementById('export-html-btn')?.addEventListener('click', async () =
   const cloneDoc = document.documentElement.cloneNode(true);
   cloneDoc.querySelector('body')?.classList.remove('editor-active', 'selector-mode-active', 'drawer-open');
   cloneDoc.querySelector('body')?.style.removeProperty('padding-bottom');
-  cloneDoc.querySelectorAll('#editor-dock, #admin-preview-dock, #editor-panel, #selector-mode-banner, #smart-guide-v, #smart-guide-h, .page-length-bar, .canva-resize-overlay, #media-card-modal, #photo-frame-modal, #admin-login-modal, .nav-admin-login-item, .delete-section-btn, .delete-page-nav-btn, .card-editor-tools, .editor-only-inline').forEach(el => el.remove());
+  cloneDoc.querySelectorAll('#editor-dock, #admin-preview-dock, #editor-panel, #selector-mode-banner, #cloud-toast, #smart-guide-v, #smart-guide-h, .page-length-bar, .canva-resize-overlay, #media-card-modal, #photo-frame-modal, #admin-login-modal, .nav-admin-login-item, .delete-section-btn, .delete-page-nav-btn, .card-editor-tools, .editor-only-inline').forEach(el => el.remove());
   cloneDoc.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
 
   if (cssText) {
@@ -1244,11 +1244,26 @@ async function getValidFirebaseToken() {
   return localStorage.getItem(FIREBASE_TOKEN_KEY) || '';
 }
 
-function setCloudStatusText(msg, isError = false) {
+let toastTimer = null;
+function showCloudToast(msg, isError = false) {
+  const toast = document.getElementById('cloud-toast');
+  if (!toast) return;
+  toast.textContent = msg;
+  toast.classList.toggle('error', isError);
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2600);
+}
+
+function setCloudStatusText(msg, isError = false, showToast = false) {
   const el = document.getElementById('cloud-sync-status');
-  if (!el) return;
-  el.textContent = msg;
-  el.style.color = isError ? '#ef4444' : '#00e5ff';
+  if (el) {
+    el.textContent = msg;
+    el.style.color = isError ? '#ef4444' : '#00e5ff';
+  }
+  if (showToast || isError) {
+    showCloudToast(msg, isError);
+  }
 }
 
 let cloudSyncTimer = null;
@@ -1307,26 +1322,38 @@ async function runCloudPush() {
     if (versionAtStart === cloudEditVersion) {
       localStorage.removeItem(FIREBASE_DIRTY_KEY);
       const now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      setCloudStatusText(`🔒 Tersimpan di Cloud (${now})`);
+      setCloudStatusText(`🔒 Posisi & data tersimpan (${now})`, false, true);
     }
   } catch (err) {
     console.error('Firebase push error:', err);
-    setCloudStatusText(`⚠️ Gagal menyimpan: ${err.message || 'Periksa koneksi & izin Firebase.'}`, true);
+    setCloudStatusText(`⚠️ Gagal menyimpan: ${err.message || 'Periksa koneksi & izin Firebase.'}`, true, true);
   } finally {
     cloudPushRunning = false;
-    if (versionAtStart !== cloudEditVersion) scheduleCloudPush(250);
+    if (versionAtStart !== cloudEditVersion) scheduleCloudPush(150);
   }
 }
 
-function pushDataToFirebase() {
+function pushDataToFirebase(immediate = false) {
   const baseUrl = getFirebaseBaseUrl();
   if (!baseUrl) return;
 
   cloudEditVersion++;
   localStorage.setItem(FIREBASE_DIRTY_KEY, '1');
-  setCloudStatusText('☁️ Perubahan lokal tersimpan, menunggu sinkronisasi...');
-  scheduleCloudPush(800);
+  if (immediate) {
+    clearTimeout(cloudSyncTimer);
+    setCloudStatusText('☁️ Mengunci posisi ke Cloud...', false, true);
+    runCloudPush();
+  } else {
+    setCloudStatusText('☁️ Perubahan lokal tersimpan, menyinkronkan...');
+    scheduleCloudPush(450);
+  }
 }
+
+window.addEventListener('beforeunload', () => {
+  if (localStorage.getItem(FIREBASE_DIRTY_KEY) === '1' && !cloudPushRunning) {
+    runCloudPush();
+  }
+});
 
 async function pullDataFromFirebase(showAlert = false, force = false) {
   const baseUrl = getFirebaseBaseUrl();

@@ -972,3 +972,37 @@ footer { text-align: center; padding: 1.65rem 1rem; border-top: 1px solid var(--
     align-items: stretch;
   }
 }
+
+
+/* TOAST NOTIFIKASI CLOUD INSTAN */
+.cloud-toast {
+  position: fixed;
+  top: 72px;
+  right: 16px;
+  z-index: 450;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid var(--accent);
+  color: #f8fafc;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-8px);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+.cloud-toast.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+.cloud-toast.error {
+  border-color: #ef4444;
+  color: #fecaca;
+}
+
+/* Paksa elemen yang diubah ukurannya agar menghormati lebar kustom di grid */
+.grid-cards > [style*="width"] {
+  justify-self: center;
+}
