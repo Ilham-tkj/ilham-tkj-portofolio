@@ -1180,6 +1180,7 @@ contactForm?.addEventListener('submit', (e) => {
 const FIREBASE_URL_KEY = 'hamz_firebase_db_url';
 const FIREBASE_TOKEN_KEY = 'hamz_fb_id_token';
 const FIREBASE_REFRESH_KEY = 'hamz_fb_refresh_token';
+const FIREBASE_DIRTY_KEY = 'hamz_firebase_local_dirty';
 
 const DEFAULT_FIREBASE_URL = 'https://ilham-portofolio-b57dc-default-rtdb.asia-southeast1.firebasedatabase.app';
 const FIREBASE_WEB_API_KEY = 'AIzaSyCmlrxwQ1QJHne8dRFHopk2OZUWiPRodQ0';
@@ -1205,7 +1206,10 @@ async function getValidFirebaseToken() {
       if (data.refresh_token) localStorage.setItem(FIREBASE_REFRESH_KEY, data.refresh_token);
       return data.id_token;
     }
-  } catch {}
+  } catch (err) {
+    console.error('Firebase token refresh error:', err);
+  }
+
   return localStorage.getItem(FIREBASE_TOKEN_KEY) || '';
 }
 
@@ -1217,43 +1221,99 @@ function setCloudStatusText(msg, isError = false) {
 }
 
 let cloudSyncTimer = null;
+let cloudEditVersion = 0;
+let cloudPushRunning = false;
+let cloudPullInProgress = false;
+
+function scheduleCloudPush(delay = 800) {
+  clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = setTimeout(runCloudPush, delay);
+}
+
+async function runCloudPush() {
+  if (cloudPushRunning || cloudPullInProgress) {
+    scheduleCloudPush(500);
+    return;
+  }
+
+  const baseUrl = getFirebaseBaseUrl();
+  if (!baseUrl) return;
+
+  cloudPushRunning = true;
+  const versionAtStart = cloudEditVersion;
+  setCloudStatusText('☁️ Menyimpan perubahan ke Firebase...');
+
+  try {
+    const token = await getValidFirebaseToken();
+    if (!token) throw new Error('Tidak ada token login Firebase. Silakan login admin terlebih dahulu.');
+
+    // Ambil snapshot setelah token tersedia agar data yang dikirim paling mutakhir.
+    const safePayload = JSON.parse(JSON.stringify(appData));
+    delete safePayload.adminCreds;
+
+    const res = await fetch(`${baseUrl}/portfolioData.json?auth=${encodeURIComponent(token)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(safePayload)
+    });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => '');
+      throw new Error(`HTTP ${res.status}${detail ? ': ' + detail : ''}`);
+    }
+
+    if (versionAtStart === cloudEditVersion) {
+      localStorage.removeItem(FIREBASE_DIRTY_KEY);
+      const now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      setCloudStatusText(`☁️ Tersimpan di Cloud (${now})`);
+    }
+  } catch (err) {
+    console.error('Firebase push error:', err);
+    setCloudStatusText(`⚠️ Gagal menyimpan: ${err.message || 'Periksa koneksi dan izin Firebase.'}`, true);
+  } finally {
+    cloudPushRunning = false;
+    if (versionAtStart !== cloudEditVersion) scheduleCloudPush(250);
+  }
+}
+
 function pushDataToFirebase() {
   const baseUrl = getFirebaseBaseUrl();
   if (!baseUrl) return;
 
-  setCloudStatusText('☁️ Menyimpan ke Cloud (Terautentikasi)...');
-  clearTimeout(cloudSyncTimer);
-  cloudSyncTimer = setTimeout(async () => {
-    try {
-      const token = await getValidFirebaseToken();
-      if (!token) throw new Error('Sesi habis, silakan login ulang');
-
-      const safePayload = { ...appData };
-      delete safePayload.adminCreds;
-
-      const res = await fetch(`${baseUrl}/portfolioData.json?auth=${encodeURIComponent(token)}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(safePayload)
-      });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      setCloudStatusText(`🔒 Tersinkron Aman (${now})`);
-    } catch (err) {
-      setCloudStatusText('⚠️ Gagal sync: Sesi habis atau UID tidak cocok.', true);
-    }
-  }, 600);
+  cloudEditVersion++;
+  localStorage.setItem(FIREBASE_DIRTY_KEY, '1');
+  setCloudStatusText('☁️ Perubahan lokal tersimpan, menunggu sinkronisasi...');
+  scheduleCloudPush(800);
 }
 
-async function pullDataFromFirebase(showAlert = false) {
+async function pullDataFromFirebase(showAlert = false, force = false) {
   const baseUrl = getFirebaseBaseUrl();
   if (!baseUrl) return;
 
+  if (cloudPullInProgress) return;
+  if (!force && localStorage.getItem(FIREBASE_DIRTY_KEY) === '1') {
+    setCloudStatusText('⚠️ Ada perubahan lokal yang belum tersinkron. Data Cloud tidak dimuat agar editan aman.', true);
+    if (showAlert) alert('Ada perubahan lokal yang belum tersinkron. Sinkronkan dulu sebelum menarik data Cloud.');
+    return;
+  }
+
+  cloudPullInProgress = true;
+  const versionAtStart = cloudEditVersion;
+
   try {
-    const res = await fetch(`${baseUrl}/portfolioData.json?t=${Date.now()}`);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const token = await getValidFirebaseToken();
+    const authQuery = token ? `?auth=${encodeURIComponent(token)}` : '';
+    const res = await fetch(`${baseUrl}/portfolioData.json${authQuery}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const cloudData = await res.json();
-    if (cloudData && typeof cloudData === 'object' && cloudData.pages) {
+
+    // Jika ada edit baru saat proses GET berjalan, jangan timpa appData lokal.
+    if (versionAtStart !== cloudEditVersion || localStorage.getItem(FIREBASE_DIRTY_KEY) === '1') {
+      setCloudStatusText('⚠️ Edit lokal terdeteksi. Data Cloud tidak diterapkan.', true);
+      if (showAlert) alert('Data lokal berubah saat proses berlangsung. Data Cloud tidak diterapkan.');
+      return;
+    }
+
+    if (cloudData && typeof cloudData === 'object' && !Array.isArray(cloudData) && cloudData.pages) {
       appData = {
         ...appData,
         ...cloudData,
@@ -1262,14 +1322,17 @@ async function pullDataFromFirebase(showAlert = false) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
       renderAllUI();
       updateBottomSafePadding();
-      setCloudStatusText('🔒 Data terbaru dimuat dari Cloud');
+      setCloudStatusText('☁️ Data terbaru berhasil dimuat dari Cloud');
       if (showAlert) alert('Berhasil menarik data terbaru dari Firebase!');
     } else if (showAlert) {
-      alert('Database Firebase masih kosong. Tekan "Hubungkan & Sync" untuk mengunggah data.');
+      alert('Database Firebase masih kosong atau format datanya tidak sesuai.');
     }
   } catch (err) {
-    setCloudStatusText('⚠️ Gagal memuat data Cloud.', true);
-    if (showAlert) alert('Gagal membaca data dari Firebase.');
+    console.error('Firebase pull error:', err);
+    setCloudStatusText(`⚠️ Gagal memuat Cloud: ${err.message || 'Periksa URL dan izin Firebase.'}`, true);
+    if (showAlert) alert(`Gagal membaca data Firebase. ${err.message || ''}`);
+  } finally {
+    cloudPullInProgress = false;
   }
 }
 
@@ -1278,18 +1341,22 @@ if (fbInput) fbInput.value = getFirebaseBaseUrl();
 
 document.getElementById('save-firebase-url-btn')?.addEventListener('click', () => {
   const val = fbInput?.value.trim().replace(/\/+$/, '') || '';
-  if (!val.startsWith('https://')) {
-    return alert('Masukkan URL Firebase Realtime Database yang valid (diawali https://...)');
+  if (!val.startsWith('https://') || !val.includes('firebasedatabase.app')) {
+    return alert('Masukkan URL Firebase Realtime Database yang valid.');
   }
   localStorage.setItem(FIREBASE_URL_KEY, val);
   pushDataToFirebase();
 });
 
 document.getElementById('pull-firebase-btn')?.addEventListener('click', () => {
-  pullDataFromFirebase(true);
+  if (!confirm('Tarik data dari Firebase? Data lokal yang belum tersinkron dapat tertimpa.')) return;
+  // Pengguna secara eksplisit memilih data Cloud. Batalkan antrean push lama.
+  clearTimeout(cloudSyncTimer);
+  localStorage.removeItem(FIREBASE_DIRTY_KEY);
+  pullDataFromFirebase(true, true);
 });
 
-// Inisialisasi Awal
+// Inisialisasi awal: pulihkan data lokal terlebih dahulu, baru sinkronkan.
 const savedRaw = localStorage.getItem(STORAGE_KEY);
 if (savedRaw) {
   try {
@@ -1299,11 +1366,19 @@ if (savedRaw) {
       ...parsed,
       theme: { ...appData.theme, ...(parsed.theme || {}) }
     };
-  } catch {}
+  } catch (err) {
+    console.error('Gagal membaca data lokal CMS:', err);
+  }
 }
+
 renderAllUI();
 updateBottomSafePadding();
 
 if (getFirebaseBaseUrl()) {
-  pullDataFromFirebase(false);
+  if (localStorage.getItem(FIREBASE_DIRTY_KEY) === '1') {
+    // Ada perubahan lokal yang belum berhasil dikirim; utamakan menyelamatkannya.
+    scheduleCloudPush(300);
+  } else {
+    pullDataFromFirebase(false);
+  }
 }
