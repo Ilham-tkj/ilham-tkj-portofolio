@@ -1,7 +1,11 @@
 // @ts-nocheck
 /* eslint-disable */
 function persistAndRender() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+  } catch (err) {
+    console.warn('localStorage penuh, langsung menyinkronkan ke Firebase:', err);
+  }
   renderAllUI();
   if (typeof pushDataToFirebase === 'function') {
     pushDataToFirebase();
