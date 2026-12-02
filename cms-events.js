@@ -1000,26 +1000,35 @@ document.getElementById('save-media-card-btn')?.addEventListener('click', () => 
     persistAndRender();
   };
 
-  if (mediaType !== 'none' && fileIn?.files?.[0]) {
+    if (mediaType !== 'none' && fileIn?.files?.[0]) {
     const file = fileIn.files[0];
-    const reader = new FileReader();
-    reader.onload = (evt) => commitCard(String(evt.target?.result || ''), file.name);
-    reader.readAsDataURL(file);
+    if (file.type.startsWith('image/')) {
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 1200;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          commitCard(canvas.toDataURL('image/jpeg', 0.82), file.name);
+        };
+        img.src = String(evt.target?.result || '');
+      };
+      reader.readAsDataURL(file);
+    } else {
+      if (file.size > 4 * 1024 * 1024) {
+        return alert('Ukuran file PDF/Video maksimal 4 MB jika diunggah langsung. Untuk file lebih besar, unggah ke Google Drive lalu tempel link-nya di kolom URL.');
+      }
+      const reader = new FileReader();
+      reader.onload = (evt) => commitCard(String(evt.target?.result || ''), file.name);
+      reader.readAsDataURL(file);
+    }
   } else {
     commitCard(urlIn?.value.trim() || '', title);
   }
-});
-
-// Estetika: Tema, Background, Tipografi & Sudut
-document.querySelectorAll('.preset-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    const key = btn.dataset.preset || 'cyber';
-    if (!THEME_PRESETS[key]) return;
-    recordSnapshot();
-    appData.theme = { ...appData.theme, ...THEME_PRESETS[key] };
-    persistAndRender();
-  });
-});
 
 ['pick-accent', 'pick-bg', 'pick-card', 'pick-text'].forEach(id => {
   document.getElementById(id)?.addEventListener('input', (e) => {
