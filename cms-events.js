@@ -238,7 +238,7 @@ function attachCanvaResizeHandles(el) {
     popover.querySelector('.pop-op-lbl').textContent = val + '%';
     appData.elementStyles[el.id] = { ...(appData.elementStyles[el.id] || {}), opacity: val };
     applyElementStyles();
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch {}
     if (typeof pushDataToFirebase === 'function') pushDataToFirebase();
   });
 
@@ -378,7 +378,7 @@ function attachCanvaResizeHandles(el) {
       const onUp = () => {
         h.removeEventListener('pointermove', onMove);
         h.removeEventListener('pointerup', onUp);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch {}
         if (typeof pushDataToFirebase === 'function') pushDataToFirebase();
       };
 
@@ -481,7 +481,7 @@ document.addEventListener('pointerup', () => {
         persistAndRender();
       }
     } else {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch {}
       if (typeof pushDataToFirebase === 'function') pushDataToFirebase();
     }
   }
@@ -561,7 +561,7 @@ function changeActivePageLength(delta) {
   const nextH = Math.max(420, currentMin + delta);
   appData.pageHeights[currentPageId] = nextH;
   applyPageHeights();
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch {}
   if (typeof pushDataToFirebase === 'function') pushDataToFirebase();
 }
 
@@ -571,11 +571,10 @@ document.getElementById('reset-page-height-btn')?.addEventListener('click', () =
   recordSnapshot();
   if (appData.pageHeights) delete appData.pageHeights[currentPageId];
   applyPageHeights();
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch {}
   if (typeof pushDataToFirebase === 'function') pushDataToFirebase();
 });
 
-// FITUR HAPUS HALAMAN AKTIF
 document.getElementById('delete-current-page-btn')?.addEventListener('click', () => {
   if (appData.pages.length <= 1) {
     return alert('Minimal harus tersisa 1 halaman di website.');
@@ -600,6 +599,8 @@ function performAdminLogout() {
   isEditorActive = false;
   isSelectorMode = false;
   clearAdminSession();
+  localStorage.removeItem(FIREBASE_TOKEN_KEY);
+  localStorage.removeItem(FIREBASE_REFRESH_KEY);
   renderNavigation();
   syncEditorModeAttributes();
   updateBottomSafePadding();
@@ -653,7 +654,6 @@ document.getElementById('submit-admin-login-btn')?.addEventListener('click', asy
     if (btn) { btn.disabled = false; btn.textContent = 'Masuk Editor'; }
   }
 });
-
 
 document.getElementById('save-admin-avatar-btn')?.addEventListener('click', () => {
   const urlIn = document.getElementById('admin-avatar-url');
@@ -778,7 +778,7 @@ document.addEventListener('input', (e) => {
   const el = e.target.closest('.editable');
   if (el && el.dataset.key) {
     appData.texts[el.dataset.key] = el.innerHTML;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch {}
     if (typeof pushDataToFirebase === 'function') pushDataToFirebase();
   }
 });
@@ -903,7 +903,7 @@ document.getElementById('apply-selection-color-btn')?.addEventListener('click', 
   sel.removeAllRanges();
   if (editableParent.dataset.key) {
     appData.texts[editableParent.dataset.key] = editableParent.innerHTML;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch {}
     if (typeof pushDataToFirebase === 'function') pushDataToFirebase();
   }
 });
@@ -1000,7 +1000,7 @@ document.getElementById('save-media-card-btn')?.addEventListener('click', () => 
     persistAndRender();
   };
 
-    if (mediaType !== 'none' && fileIn?.files?.[0]) {
+  if (mediaType !== 'none' && fileIn?.files?.[0]) {
     const file = fileIn.files[0];
     if (file.type.startsWith('image/')) {
       const reader = new FileReader();
@@ -1029,6 +1029,18 @@ document.getElementById('save-media-card-btn')?.addEventListener('click', () => 
   } else {
     commitCard(urlIn?.value.trim() || '', title);
   }
+});
+
+// Estetika: Tema, Background, Tipografi & Sudut
+document.querySelectorAll('.preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const key = btn.dataset.preset || 'cyber';
+    if (!THEME_PRESETS[key]) return;
+    recordSnapshot();
+    appData.theme = { ...appData.theme, ...THEME_PRESETS[key] };
+    persistAndRender();
+  });
+});
 
 ['pick-accent', 'pick-bg', 'pick-card', 'pick-text'].forEach(id => {
   document.getElementById(id)?.addEventListener('input', (e) => {
@@ -1038,7 +1050,7 @@ document.getElementById('save-media-card-btn')?.addEventListener('click', () => 
     if (id === 'pick-card') appData.theme.card = val;
     if (id === 'pick-text') appData.theme.text = val;
     applyTheme();
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch {}
     if (typeof pushDataToFirebase === 'function') pushDataToFirebase();
   });
 });
@@ -1048,7 +1060,7 @@ document.getElementById('bg-opacity-range')?.addEventListener('input', (e) => {
   appData.theme.bgOpacity = val;
   document.getElementById('bg-op-lbl').textContent = val + '%';
   applyTheme();
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch {}
   if (typeof pushDataToFirebase === 'function') pushDataToFirebase();
 });
 
@@ -1057,7 +1069,7 @@ document.getElementById('bg-blur-range')?.addEventListener('input', (e) => {
   appData.theme.bgBlur = val;
   document.getElementById('bg-blur-lbl').textContent = val + 'px';
   applyTheme();
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch {}
   if (typeof pushDataToFirebase === 'function') pushDataToFirebase();
 });
 
@@ -1073,7 +1085,7 @@ document.getElementById('card-radius-range')?.addEventListener('input', (e) => {
   const lbl = document.getElementById('radius-val-lbl');
   if (lbl) lbl.textContent = val + 'px';
   applyTheme();
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch {}
   if (typeof pushDataToFirebase === 'function') pushDataToFirebase();
 });
 
@@ -1130,7 +1142,8 @@ document.getElementById('export-html-btn')?.addEventListener('click', async () =
     cloneDoc.querySelector('head')?.appendChild(styleTag);
   }
 
-  const finalHtml = '<!DOCTYPE html>\n' + cloneDoc.outerHTML;
+  const finalHtml = '<!DOCTYPE html>
+' + cloneDoc.outerHTML;
   const blob = new Blob([finalHtml], { type: 'text/html' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -1182,104 +1195,6 @@ contactForm?.addEventListener('submit', (e) => {
   contactForm.reset();
   setTimeout(() => { if (formStatus) formStatus.textContent = ''; }, 4000);
 });
-
-// =========================================================
-// REAL-TIME CLOUD SYNC DENGAN FIREBASE AUTH TOKEN
-// =========================================================
-const FIREBASE_URL_KEY = 'hamz_firebase_db_url';
-const FIREBASE_TOKEN_KEY = 'hamz_fb_id_token';
-const FIREBASE_REFRESH_KEY = 'hamz_fb_refresh_token';
-const FIREBASE_DIRTY_KEY = 'hamz_firebase_local_dirty';
-
-const DEFAULT_FIREBASE_URL = 'https://ilham-portofolio-b57dc-default-rtdb.asia-southeast1.firebasedatabase.app';
-const FIREBASE_WEB_API_KEY = 'AIzaSyCmlrxwQ1QJHne8dRFHopk2OZUWiPRodQ0';
-
-function getFirebaseBaseUrl() {
-  const saved = localStorage.getItem(FIREBASE_URL_KEY) || DEFAULT_FIREBASE_URL;
-  return saved.trim().replace(/\/+$/, '');
-}
-
-async function getValidFirebaseToken() {
-  const refreshToken = localStorage.getItem(FIREBASE_REFRESH_KEY);
-  if (!refreshToken) return localStorage.getItem(FIREBASE_TOKEN_KEY) || '';
-
-  try {
-    const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE_WEB_API_KEY}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(refreshToken)}`
-    });
-    const data = await res.json();
-    if (res.ok && data.id_token) {
-      localStorage.setItem(FIREBASE_TOKEN_KEY, data.id_token);
-      if (data.refresh_token) localStorage.setItem(FIREBASE_REFRESH_KEY, data.refresh_token);
-      return data.id_token;
-    }
-  } catch (err) {
-    console.error('Firebase token refresh error:', err);
-  }
-
-  return localStorage.getItem(FIREBASE_TOKEN_KEY) || '';
-}
-
-function setCloudStatusText(msg, isError = false) {
-  const el = document.getElementById('cloud-sync-status');
-  if (!el) return;
-  el.textContent = msg;
-  el.style.color = isError ? '#ef4444' : '#00e5ff';
-}
-
-let cloudSyncTimer = null;
-let cloudEditVersion = 0;
-let cloudPushRunning = false;
-let cloudPullInProgress = false;
-
-function scheduleCloudPush(delay = 800) {
-  clearTimeout(cloudSyncTimer);
-  cloudSyncTimer = setTimeout(runCloudPush, delay);
-}
-
-async function runCloudPush() {
-  if (cloudPushRunning || cloudPullInProgress) {
-    scheduleCloudPush(500);
-    return;
-  }
-
-  const baseUrl = getFirebaseBaseUrl();
-  if (!baseUrl) return;
-
-  cloudPushRunning = true;
-  const versionAtStart = cloudEditVersion;
-  setCloudStatusText('☁️ Menyimpan perubahan ke Firebase...');
-
-  try {
-    const token = await getValidFirebaseToken();
-    if (!token) {
-      // Jika status lokal logged-in tapi token Firebase kosong, minta login ulang agar dapat token
-      isAdminLoggedIn = false;
-      clearAdminSession();
-      renderNavigation();
-      document.getElementById('admin-login-modal')?.classList.remove('hidden');
-      throw new Error('Sesi Firebase belum aktif. Silakan login ulang di popup.');
-    }
-
-    const safePayload = JSON.parse(JSON.stringify(appData));
-    delete safePayload.adminCreds;
-
-    const payloadStr = JSON.stringify(safePayload);
-    if (payloadStr.length > 9_500_000) {
-      throw new Error('Ukuran total data/file terlalu besar (>9.5MB). Gunakan link URL untuk file besar.');
-    }
-
-    const res = await fetch(`${baseUrl}/portfolioData.json?auth=${encodeURIComponent(token)}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: payloadStr
-    });
-    if (!res.ok) {
-      const detail = await res.text().catch(() => '');
-      throw new Error(`HTTP ${res.status}${detail ? ': ' + detail : ''}`);
-    }
 
 // =========================================================
 // REAL-TIME CLOUD SYNC DENGAN FIREBASE AUTH TOKEN
