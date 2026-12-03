@@ -220,10 +220,17 @@ function attachCanvaResizeHandles(el) {
   const curOpacity = st.opacity ?? 100;
   const isPhotoWidget = el.classList.contains('photo-frame-widget');
 
+  const isMediaCard = el.classList.contains('media-card');
   popover.innerHTML = `
     <label>👻 Transparansi (<span class="pop-op-lbl">${curOpacity}%</span>)
       <input type="range" class="pop-op-range" min="15" max="100" value="${curOpacity}">
     </label>
+    ${isMediaCard ? `
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+        <button type="button" class="canva-pop-btn" data-pop-act="move-up">⬆️ Naik</button>
+        <button type="button" class="canva-pop-btn" data-pop-act="move-down">⬇️ Turun</button>
+      </div>
+    ` : ''}
     ${!isPhotoWidget ? '<button type="button" class="canva-pop-btn" data-pop-act="overlay">🪟 Toggle Overlay Kartu</button>' : ''}
     <button type="button" class="canva-pop-btn" data-pop-act="frame">🖼️ ${isPhotoWidget ? 'Edit / Ganti Bingkai Foto' : 'Tambah / Edit Bingkai Foto'}</button>
     <button type="button" class="canva-pop-btn" data-pop-act="reset-pos">📍 Reset Posisi Geser</button>
@@ -247,7 +254,27 @@ function attachCanvaResizeHandles(el) {
     if (!actBtn) return;
     const act = actBtn.dataset.popAct;
 
-    if (act === 'overlay') {
+    if (act === 'move-up' || act === 'move-down') {
+      const idx = appData.mediaCards.findIndex(c => c.id === el.id);
+      if (idx !== -1) {
+        const grp = appData.mediaCards[idx].group;
+        const sameGrpIndices = appData.mediaCards
+          .map((c, i) => (c.group === grp ? i : -1))
+          .filter(i => i !== -1);
+        const posInGrp = sameGrpIndices.indexOf(idx);
+        const targetPos = act === 'move-up' ? posInGrp - 1 : posInGrp + 1;
+        if (targetPos >= 0 && targetPos < sameGrpIndices.length) {
+          recordSnapshot();
+          const swapIdx = sameGrpIndices[targetPos];
+          const tmp = appData.mediaCards[idx];
+          appData.mediaCards[idx] = appData.mediaCards[swapIdx];
+          appData.mediaCards[swapIdx] = tmp;
+          persistAndRender();
+          if (typeof pushDataToFirebase === 'function') pushDataToFirebase(true);
+          selectElementForInspector(document.getElementById(el.id));
+        }
+      }
+    } else if (act === 'overlay') {
       recordSnapshot();
       const currentlyHasOverlay = el.classList.contains('glass-card');
       appData.elementStyles[el.id] = { ...(appData.elementStyles[el.id] || {}), noOverlay: currentlyHasOverlay };
@@ -440,11 +467,15 @@ document.addEventListener('pointermove', (e) => {
   activeDragEl.style.left = snapped.left + 'px';
   activeDragEl.style.top = snapped.top + 'px';
 
-  appData.elementStyles[activeDragEl.id] = {
-    ...(appData.elementStyles[activeDragEl.id] || {}),
-    txNorm: Math.round(snapped.left / scale),
-    tyNorm: Math.round(snapped.top / scale)
-  };
+  const isFlowCard = activeDragEl.classList.contains('media-card') || activeDragEl.classList.contains('sub-block') || activeDragEl.classList.contains('hero');
+
+  if (!isFlowCard) {
+    appData.elementStyles[activeDragEl.id] = {
+      ...(appData.elementStyles[activeDragEl.id] || {}),
+      txNorm: Math.round(snapped.left / scale),
+      tyNorm: Math.round(snapped.top / scale)
+    };
+  }
 
   if (activeDragEl.classList.contains('media-card')) {
     document.querySelectorAll('.drag-swap-target').forEach(x => x.classList.remove('drag-swap-target'));
@@ -467,19 +498,37 @@ document.addEventListener('pointerup', () => {
   hideSmartGuides();
 
   if (dragMoved) {
-    if (swapTargetCard && activeDragEl.classList.contains('media-card')) {
-      const idxA = appData.mediaCards.findIndex(c => c.id === activeDragEl.id);
-      const idxB = appData.mediaCards.findIndex(c => c.id === swapTargetCard.id);
-      if (idxA !== -1 && idxB !== -1) {
-        const temp = appData.mediaCards[idxA];
-        appData.mediaCards[idxA] = appData.mediaCards[idxB];
-        appData.mediaCards[idxB] = temp;
-        if (appData.elementStyles[activeDragEl.id]) {
-          delete appData.elementStyles[activeDragEl.id].txNorm;
-          delete appData.elementStyles[activeDragEl.id].tyNorm;
+    const isFlowCard = activeDragEl.classList.contains('media-card') || activeDragEl.classList.contains('sub-block') || activeDragEl.classList.contains('hero');
+
+    if (activeDragEl.classList.contains('media-card')) {
+      if (swapTargetCard) {
+        const idxA = appData.mediaCards.findIndex(c => c.id === activeDragEl.id);
+        const idxB = appData.mediaCards.findIndex(c => c.id === swapTargetCard.id);
+        if (idxA !== -1 && idxB !== -1) {
+          const groupA = appData.mediaCards[idxA].group;
+          const groupB = appData.mediaCards[idxB].group;
+          const temp = appData.mediaCards[idxA];
+          appData.mediaCards[idxA] = { ...appData.mediaCards[idxB], group: groupA };
+          appData.mediaCards[idxB] = { ...temp, group: groupB };
         }
-        persistAndRender();
       }
+      if (appData.elementStyles[activeDragEl.id]) {
+        delete appData.elementStyles[activeDragEl.id].txNorm;
+        delete appData.elementStyles[activeDragEl.id].tyNorm;
+        delete appData.elementStyles[activeDragEl.id].tx;
+        delete appData.elementStyles[activeDragEl.id].ty;
+      }
+      persistAndRender();
+      if (typeof pushDataToFirebase === 'function') pushDataToFirebase(true);
+    } else if (isFlowCard) {
+      if (appData.elementStyles[activeDragEl.id]) {
+        delete appData.elementStyles[activeDragEl.id].txNorm;
+        delete appData.elementStyles[activeDragEl.id].tyNorm;
+        delete appData.elementStyles[activeDragEl.id].tx;
+        delete appData.elementStyles[activeDragEl.id].ty;
+      }
+      persistAndRender();
+      if (typeof pushDataToFirebase === 'function') pushDataToFirebase(true);
     } else {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch {}
       if (typeof pushDataToFirebase === 'function') pushDataToFirebase(true);
@@ -1388,6 +1437,7 @@ async function pullDataFromFirebase(showAlert = false, force = false) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
       } catch {}
+      sanitizeFlowCardOffsets();
       renderAllUI();
       updateBottomSafePadding();
       setCloudStatusText('☁️ Data terbaru berhasil dimuat dari Cloud');
@@ -1424,6 +1474,18 @@ document.getElementById('pull-firebase-btn')?.addEventListener('click', () => {
 });
 
 const savedRaw = localStorage.getItem(STORAGE_KEY);
+function sanitizeFlowCardOffsets() {
+  if (!appData.elementStyles) return;
+  Object.keys(appData.elementStyles).forEach(id => {
+    if (id.startsWith('mc-') || id.startsWith('sub-') || id === 'sec-hero' || id === 'sub-proyek-utama' || id === 'sub-tugas-praktikum') {
+      delete appData.elementStyles[id].txNorm;
+      delete appData.elementStyles[id].tyNorm;
+      delete appData.elementStyles[id].tx;
+      delete appData.elementStyles[id].ty;
+    }
+  });
+}
+
 if (savedRaw) {
   try {
     const parsed = JSON.parse(savedRaw);
@@ -1432,6 +1494,7 @@ if (savedRaw) {
       ...parsed,
       theme: { ...appData.theme, ...(parsed.theme || {}) }
     };
+    sanitizeFlowCardOffsets();
   } catch (err) {
     console.error('Gagal membaca data lokal CMS:', err);
   }

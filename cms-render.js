@@ -445,6 +445,7 @@ function getCanvasScaleFactor(el) {
 
 function applyElementStyles() {
   const styles = appData.elementStyles || {};
+  const isMobileViewport = window.innerWidth <= 768;
 
   Object.keys(styles).forEach(targetId => {
     const st = styles[targetId];
@@ -452,12 +453,13 @@ function applyElementStyles() {
     if (!el || !st) return;
 
     const scale = getCanvasScaleFactor(el);
+    const isFlowCard = el.classList.contains('media-card') || el.classList.contains('sub-block') || el.classList.contains('hero');
 
-    if (st.widthPct) {
+    if (st.widthPct && !isMobileViewport) {
       el.style.width = st.widthPct + '%';
       el.style.maxWidth = '100%';
       el.style.marginInline = 'auto';
-    } else if (st.width && st.width < 100) {
+    } else if (st.width && st.width < 100 && !isMobileViewport) {
       el.style.width = st.width + '%';
       el.style.maxWidth = st.width + '%';
       el.style.marginInline = 'auto';
@@ -467,9 +469,9 @@ function applyElementStyles() {
       el.style.marginInline = '';
     }
 
-    if (st.heightNormPx) {
+    if (st.heightNormPx && !isMobileViewport) {
       el.style.minHeight = Math.round(st.heightNormPx * scale) + 'px';
-    } else if (st.customHeightPx) {
+    } else if (st.customHeightPx && !isMobileViewport) {
       el.style.minHeight = st.customHeightPx + 'px';
     } else {
       el.style.minHeight = '';
@@ -478,7 +480,8 @@ function applyElementStyles() {
     const rawTx = st.txNorm !== undefined ? Math.round(st.txNorm * scale) : (st.tx || 0);
     const rawTy = st.tyNorm !== undefined ? Math.round(st.tyNorm * scale) : (st.ty || 0);
 
-    if (rawTx || rawTy) {
+    // Kartu & blok bagian mengikuti aliran grid responsif agar tidak menutupi judul di perangkat lain
+    if (!isFlowCard && !isMobileViewport && (rawTx || rawTy)) {
       el.style.position = 'relative';
       el.style.left = rawTx + 'px';
       el.style.top = rawTy + 'px';
