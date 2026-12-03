@@ -228,7 +228,9 @@ function swapOrMoveSubBlock(subIdA, subIdB = null, direction = 0) {
   const domSubs = Array.from(document.querySelectorAll(`#page-${currentPageId} .sub-block[id]`))
     .filter(el => !appData.hiddenBlocks.includes(el.id) && !el.classList.contains('hidden'));
 
-  let orderIds = domSubs.map(el => el.id);
+  domSubs.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+
+  let orderIds = [...new Set(domSubs.map(el => el.id))];
 
   const idxA = orderIds.indexOf(subIdA);
   if (idxA === -1) return false;
@@ -1590,6 +1592,21 @@ document.getElementById('pull-firebase-btn')?.addEventListener('click', () => {
 
 const savedRaw = localStorage.getItem(STORAGE_KEY);
 function sanitizeFlowCardOffsets() {
+  if (Array.isArray(appData.dynamicSubs)) {
+    const seen = new Set();
+    appData.dynamicSubs = appData.dynamicSubs.filter(s => {
+      if (!s || !s.id || seen.has(s.id)) return false;
+      seen.add(s.id);
+      return true;
+    });
+  }
+  if (appData.subOrder && typeof appData.subOrder === 'object') {
+    Object.keys(appData.subOrder).forEach(pid => {
+      if (Array.isArray(appData.subOrder[pid])) {
+        appData.subOrder[pid] = [...new Set(appData.subOrder[pid])];
+      }
+    });
+  }
   if (!appData.elementStyles) return;
   Object.keys(appData.elementStyles).forEach(id => {
     if (id.startsWith('mc-') || id.startsWith('sub-') || id === 'sec-hero' || id === 'sub-proyek-utama' || id === 'sub-tugas-praktikum') {

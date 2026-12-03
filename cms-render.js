@@ -229,15 +229,23 @@ function applySubBlockOrdering() {
   const orderMap = appData.subOrder || {};
   Object.keys(orderMap).forEach(pid => {
     const pageSec = document.getElementById('page-' + pid);
-    const ids = orderMap[pid];
-    if (!pageSec || !Array.isArray(ids) || ids.length === 0) return;
+    const rawIds = orderMap[pid];
+    if (!pageSec || !Array.isArray(rawIds) || rawIds.length === 0) return;
 
+    const ids = [...new Set(rawIds)];
+    orderMap[pid] = ids;
+
+    const dynArea = pageSec.querySelector('.page-dynamic-area');
     const lengthBar = pageSec.querySelector('.page-length-bar');
+    const anchor = (dynArea && dynArea.parentElement === pageSec)
+      ? dynArea
+      : ((lengthBar && lengthBar.parentElement === pageSec) ? lengthBar : null);
+
     ids.forEach(subId => {
       const el = document.getElementById(subId);
       if (el && pageSec.contains(el)) {
-        if (lengthBar && lengthBar.parentElement === pageSec) {
-          pageSec.insertBefore(el, lengthBar);
+        if (anchor) {
+          pageSec.insertBefore(el, anchor);
         } else {
           pageSec.appendChild(el);
         }
@@ -269,15 +277,25 @@ function renderDynamicSubSections() {
     }
   });
 
+  document.querySelectorAll('.dynamic-sub-item').forEach(el => el.remove());
   document.querySelectorAll('.page-dynamic-area').forEach(area => { area.innerHTML = ''; });
+
+  const seenSubIds = new Set();
+  appData.dynamicSubs = appData.dynamicSubs.filter(sub => {
+    if (!sub || !sub.id || seenSubIds.has(sub.id)) return false;
+    seenSubIds.add(sub.id);
+    return true;
+  });
 
   appData.dynamicSubs.forEach(sub => {
     const area = document.querySelector(`.page-dynamic-area[data-page-area="${sub.pageId}"]`);
     if (!area) return;
 
+    document.getElementById(sub.id)?.remove();
+
     const useOverlay = sub.overlay !== false;
     const block = document.createElement('div');
-    block.className = 'sub-block';
+    block.className = 'sub-block dynamic-sub-item';
     block.id = sub.id;
 
     const titleHtml = sub.title
