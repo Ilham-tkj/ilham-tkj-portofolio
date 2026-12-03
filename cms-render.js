@@ -225,15 +225,37 @@ function switchPage(pageId, scrollToTop = true) {
 }
 
 
+function isIntroSubBlock(el, pid) {
+  if (!el) return false;
+  if (el.id === 'intro-' + pid || el.id.startsWith('intro-')) return true;
+  // Blok pembuka tanpa judul (<h2 class="section-title">) diperlakukan sebagai Pengantar
+  return !el.querySelector('h2.section-title');
+}
+
 function applySubBlockOrdering() {
   const orderMap = appData.subOrder || {};
-  Object.keys(orderMap).forEach(pid => {
-    const pageSec = document.getElementById('page-' + pid);
-    const rawIds = orderMap[pid];
-    if (!pageSec || !Array.isArray(rawIds) || rawIds.length === 0) return;
+  document.querySelectorAll('.page-view').forEach(pageSec => {
+    const pid = pageSec.dataset.pageId;
+    if (!pid) return;
 
-    const ids = [...new Set(rawIds)];
-    orderMap[pid] = ids;
+    const allSubs = Array.from(pageSec.querySelectorAll(':scope > .sub-block[id], :scope > .page-dynamic-area > .sub-block[id]'));
+    if (allSubs.length === 0) return;
+
+    const introBlocks = allSubs.filter(el => isIntroSubBlock(el, pid));
+    const sectionBlocks = allSubs.filter(el => !isIntroSubBlock(el, pid));
+
+    const savedOrder = Array.isArray(orderMap[pid]) ? [...new Set(orderMap[pid])] : [];
+    if (savedOrder.length > 0) {
+      sectionBlocks.sort((a, b) => {
+        const ia = savedOrder.indexOf(a.id);
+        const ib = savedOrder.indexOf(b.id);
+        if (ia === -1 && ib === -1) return 0;
+        if (ia === -1) return 1;
+        if (ib === -1) return -1;
+        return ia - ib;
+      });
+      orderMap[pid] = sectionBlocks.map(el => el.id);
+    }
 
     const dynArea = pageSec.querySelector('.page-dynamic-area');
     const lengthBar = pageSec.querySelector('.page-length-bar');
@@ -241,15 +263,16 @@ function applySubBlockOrdering() {
       ? dynArea
       : ((lengthBar && lengthBar.parentElement === pageSec) ? lengthBar : null);
 
-    ids.forEach(subId => {
-      const el = document.getElementById(subId);
-      if (el && pageSec.contains(el)) {
-        if (anchor) {
-          pageSec.insertBefore(el, anchor);
-        } else {
-          pageSec.appendChild(el);
-        }
-      }
+    // 1. Pengantar selalu di paling atas
+    introBlocks.forEach(el => {
+      if (anchor) pageSec.insertBefore(el, anchor);
+      else pageSec.appendChild(el);
+    });
+
+    // 2. Sub-konten tepat di bawah Pengantar sesuai urutannya
+    sectionBlocks.forEach(el => {
+      if (anchor) pageSec.insertBefore(el, anchor);
+      else pageSec.appendChild(el);
     });
   });
 }
@@ -336,7 +359,26 @@ function renderMediaCards() {
         }
         targetContainer = subGrid;
       }
-    } else if (card.group !== 'proyek') {
+    } else {
+      // Cek apakah badge/tag kartu cocok dengan judul salah satu sub-konten di halaman
+      const badgeNorm = (card.badge || '').split(',')[0].trim().toLowerCase();
+      const matchedSub = badgeNorm
+        ? (appData.dynamicSubs || []).find(s => s.title && s.title.trim().toLowerCase() === badgeNorm && !appData.hiddenBlocks.includes(s.id))
+        : null;
+      if (matchedSub) {
+        const targetSubEl = document.getElementById(matchedSub.id);
+        if (targetSubEl) {
+          card.group = 'sub-target:' + matchedSub.id;
+          let subGrid = targetSubEl.querySelector('.sub-media-grid');
+          if (!subGrid) {
+            subGrid = document.createElement('div');
+            subGrid.className = 'grid-cards sub-media-grid';
+            subGrid.style.marginTop = '1rem';
+            targetSubEl.appendChild(subGrid);
+          }
+          targetContainer = subGrid;
+        }
+      } else if (card.group !== 'proyek') {
       const pageArea = document.querySelector(`.page-dynamic-area[data-page-area="${card.group}"]`);
       if (pageArea) {
         let customGrid = pageArea.querySelector('.custom-page-media-grid');
@@ -348,6 +390,7 @@ function renderMediaCards() {
         }
         targetContainer = customGrid;
       }
+    }
     }
     if (!targetContainer) return;
 

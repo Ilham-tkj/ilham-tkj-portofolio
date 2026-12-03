@@ -223,10 +223,97 @@ function clearElementSelection() {
 }
 
 
+
+function getGroupForSubBlock(subEl) {
+  if (!subEl) return currentPageId;
+  if (subEl.id === 'sub-proyek-utama') return 'proyek';
+  if (subEl.id === 'sub-tugas-praktikum') return 'tugas';
+  if (subEl.classList.contains('dynamic-sub-item')) return 'sub-target:' + subEl.id;
+  return currentPageId;
+}
+
+function syncCardBadgeToSubBlock(card, subEl) {
+  if (!card || !subEl) return;
+  const subTitle = subEl.querySelector('h2.section-title')?.textContent?.trim();
+  if (!subTitle) return;
+  const tags = (card.badge || '').split(',').map(t => t.trim()).filter(Boolean);
+  if (tags.length === 0) {
+    card.badge = subTitle;
+  } else {
+    tags[0] = subTitle;
+    card.badge = tags.join(', ');
+  }
+}
+
+function moveMediaCardAcrossPage(cardId, dir) {
+  const cardIdx = appData.mediaCards.findIndex(c => c.id === cardId);
+  if (cardIdx === -1) return false;
+  const card = appData.mediaCards[cardIdx];
+
+  // Ambil semua sub-konten berjudul di halaman aktif secara berurutan dari atas ke bawah
+  const sectionSubs = Array.from(document.querySelectorAll(`#page-${currentPageId} .sub-block[id]`))
+    .filter(el => !appData.hiddenBlocks.includes(el.id) && !el.classList.contains('hidden'))
+    .filter(el => !isIntroSubBlock(el, currentPageId));
+  sectionSubs.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+
+  const curCardEl = document.getElementById(cardId);
+  const curSubEl = curCardEl?.closest('.sub-block[id]');
+  const curGroup = card.group;
+
+  // Daftar kartu dalam kelompok yang sama
+  const sameGrpIndices = appData.mediaCards
+    .map((c, i) => (c.group === curGroup ? i : -1))
+    .filter(i => i !== -1);
+  const posInGrp = sameGrpIndices.indexOf(cardIdx);
+  const targetPos = posInGrp + dir;
+
+  // 1. Jika masih ada kartu tetangga di dalam sub-konten yang sama, tukar posisinya
+  if (targetPos >= 0 && targetPos < sameGrpIndices.length) {
+    recordSnapshot();
+    const swapIdx = sameGrpIndices[targetPos];
+    const tmp = appData.mediaCards[cardIdx];
+    appData.mediaCards[cardIdx] = appData.mediaCards[swapIdx];
+    appData.mediaCards[swapIdx] = tmp;
+    return true;
+  }
+
+  // 2. Jika sudah di batas atas/bawah sub-konten saat ini, pindah ke sub-konten berikutnya/sebelumnya sampai batas halaman
+  if (sectionSubs.length === 0) return false;
+  const curSubIdx = curSubEl ? sectionSubs.findIndex(s => s.id === curSubEl.id) : -1;
+  const nextSubIdx = curSubIdx === -1
+    ? (dir > 0 ? 0 : sectionSubs.length - 1)
+    : curSubIdx + dir;
+
+  if (nextSubIdx < 0 || nextSubIdx >= sectionSubs.length) return false;
+
+  const destSubEl = sectionSubs[nextSubIdx];
+  const destGroup = getGroupForSubBlock(destSubEl);
+
+  recordSnapshot();
+  const [movedCard] = appData.mediaCards.splice(cardIdx, 1);
+  movedCard.group = destGroup;
+  syncCardBadgeToSubBlock(movedCard, destSubEl);
+
+  if (dir > 0) {
+    // Turun ke sub-konten di bawahnya -> letakkan di posisi paling atas sub-konten tujuan
+    const firstDestIdx = appData.mediaCards.findIndex(c => c.group === destGroup);
+    if (firstDestIdx === -1) appData.mediaCards.push(movedCard);
+    else appData.mediaCards.splice(firstDestIdx, 0, movedCard);
+  } else {
+    // Naik ke sub-konten di atasnya -> letakkan di posisi paling bawah sub-konten tujuan
+    let lastDestIdx = -1;
+    appData.mediaCards.forEach((c, i) => { if (c.group === destGroup) lastDestIdx = i; });
+    if (lastDestIdx === -1) appData.mediaCards.push(movedCard);
+    else appData.mediaCards.splice(lastDestIdx + 1, 0, movedCard);
+  }
+  return true;
+}
+
 function swapOrMoveSubBlock(subIdA, subIdB = null, direction = 0) {
   const page = appData.pages.find(p => p.id === currentPageId);
   const domSubs = Array.from(document.querySelectorAll(`#page-${currentPageId} .sub-block[id]`))
-    .filter(el => !appData.hiddenBlocks.includes(el.id) && !el.classList.contains('hidden'));
+    .filter(el => !appData.hiddenBlocks.includes(el.id) && !el.classList.contains('hidden'))
+    .filter(el => !isIntroSubBlock(el, currentPageId));
 
   domSubs.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
 
@@ -307,12 +394,12 @@ function attachCanvaResizeHandles(el) {
   const isPhotoWidget = el.classList.contains('photo-frame-widget');
 
   const isMediaCard = el.classList.contains('media-card');
-  const isSubBlock = el.classList.contains('sub-block');
+  const isMovableSub = el.classList.contains('sub-block') && !isIntroSubBlock(el, currentPageId);
   popover.innerHTML = `
     <label>👻 Transparansi (<span class="pop-op-lbl">${curOpacity}%</span>)
       <input type="range" class="pop-op-range" min="15" max="100" value="${curOpacity}">
     </label>
-    ${(isMediaCard || isSubBlock) ? `
+    ${(isMediaCard || isMovableSub) ? `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
         <button type="button" class="canva-pop-btn" data-pop-act="move-up">⬆️ Naik</button>
         <button type="button" class="canva-pop-btn" data-pop-act="move-down">⬇️ Turun</button>
@@ -354,24 +441,14 @@ function attachCanvaResizeHandles(el) {
             refreshed.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           }
         }
-      } else {
-        const idx = appData.mediaCards.findIndex(c => c.id === el.id);
-        if (idx !== -1) {
-          const grp = appData.mediaCards[idx].group;
-          const sameGrpIndices = appData.mediaCards
-            .map((c, i) => (c.group === grp ? i : -1))
-            .filter(i => i !== -1);
-          const posInGrp = sameGrpIndices.indexOf(idx);
-          const targetPos = posInGrp + dir;
-          if (targetPos >= 0 && targetPos < sameGrpIndices.length) {
-            recordSnapshot();
-            const swapIdx = sameGrpIndices[targetPos];
-            const tmp = appData.mediaCards[idx];
-            appData.mediaCards[idx] = appData.mediaCards[swapIdx];
-            appData.mediaCards[swapIdx] = tmp;
-            persistAndRender();
-            if (typeof pushDataToFirebase === 'function') pushDataToFirebase(true);
-            selectElementForInspector(document.getElementById(el.id));
+      } else if (el.classList.contains('media-card')) {
+        if (moveMediaCardAcrossPage(el.id, dir)) {
+          persistAndRender();
+          if (typeof pushDataToFirebase === 'function') pushDataToFirebase(true);
+          const refreshed = document.getElementById(el.id);
+          if (refreshed) {
+            selectElementForInspector(refreshed);
+            refreshed.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           }
         }
       }
@@ -619,9 +696,16 @@ document.addEventListener('pointerup', () => {
         if (idxA !== -1 && idxB !== -1) {
           const groupA = appData.mediaCards[idxA].group;
           const groupB = appData.mediaCards[idxB].group;
-          const temp = appData.mediaCards[idxA];
-          appData.mediaCards[idxA] = { ...appData.mediaCards[idxB], group: groupA };
-          appData.mediaCards[idxB] = { ...temp, group: groupB };
+          const subElA = document.getElementById(activeDragEl.id)?.closest('.sub-block[id]');
+          const subElB = document.getElementById(swapTargetCard.id)?.closest('.sub-block[id]');
+          const cardA = { ...appData.mediaCards[idxB], group: groupA };
+          const cardB = { ...appData.mediaCards[idxA], group: groupB };
+          if (groupA !== groupB) {
+            syncCardBadgeToSubBlock(cardA, subElA);
+            syncCardBadgeToSubBlock(cardB, subElB);
+          }
+          appData.mediaCards[idxA] = cardA;
+          appData.mediaCards[idxB] = cardB;
         }
       }
       if (appData.elementStyles[activeDragEl.id]) {
