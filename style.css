@@ -1084,3 +1084,118 @@ footer { text-align: center; padding: 1.65rem 1rem; border-top: 1px solid var(--
     max-height: 205px;
   }
 }
+
+
+/* =========================================================
+   LAYOUT KONTAK & INFO KONTAK PRIBADI (v14)
+   ========================================================= */
+.contact-layout-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.contact-layout-grid .contact-form {
+  max-width: 100%;
+  margin: 0;
+}
+
+.contact-info-card h3,
+.contact-form h3 {
+  font-size: 1.15rem;
+  margin-bottom: 0.45rem;
+  color: var(--text);
+}
+
+.contact-info-sub {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  margin-bottom: 1rem;
+  line-height: 1.5;
+}
+
+.contact-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.contact-item-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  text-decoration: none;
+  color: var(--text);
+  transition: border-color 0.2s, transform 0.2s, background 0.2s;
+}
+
+a.contact-item-row:hover {
+  border-color: var(--accent);
+  background: rgba(0, 229, 255, 0.07);
+  transform: translateY(-2px);
+}
+
+.contact-item-icon {
+  font-size: 1.2rem;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 229, 255, 0.12);
+  flex-shrink: 0;
+}
+
+.contact-item-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.contact-item-label {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.contact-item-val {
+  font-size: 0.92rem;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.ce-items-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 0.35rem;
+}
+
+.ce-row-card {
+  display: grid;
+  grid-template-columns: 56px 1fr auto;
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0.5rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+}
+
+.ce-row-card input {
+  margin: 0 !important;
+  padding: 0.42rem 0.55rem !important;
+  font-size: 0.85rem !important;
+}
+
+.ce-row-url {
+  grid-column: 1 / -1;
+}

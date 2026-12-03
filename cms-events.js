@@ -405,6 +405,8 @@ function attachCanvaResizeHandles(el) {
         <button type="button" class="canva-pop-btn" data-pop-act="move-down">⬇️ Turun</button>
       </div>
     ` : ''}
+    ${el.matches('#hero-cta-group .btn') ? '<button type="button" class="canva-pop-btn" data-pop-act="edit-cta">🔘 Edit Teks &amp; Tujuan Tombol</button>' : ''}
+    ${(el.id === 'contact-form' || el.id === 'contact-info-card') ? '<button type="button" class="canva-pop-btn" data-pop-act="edit-contact">📇 Edit Info Kontak &amp; Form</button>' : ''}
     ${!isPhotoWidget ? '<button type="button" class="canva-pop-btn" data-pop-act="overlay">🪟 Toggle Overlay Kartu</button>' : ''}
     <button type="button" class="canva-pop-btn" data-pop-act="frame">🖼️ ${isPhotoWidget ? 'Edit / Ganti Bingkai Foto' : 'Tambah / Edit Bingkai Foto'}</button>
     <button type="button" class="canva-pop-btn" data-pop-act="reset-pos">📍 Reset Posisi Geser</button>
@@ -452,6 +454,10 @@ function attachCanvaResizeHandles(el) {
           }
         }
       }
+    } else if (act === 'edit-cta') {
+      openCtaButtonModal(el.id);
+    } else if (act === 'edit-contact') {
+      openContactEditorModal();
     } else if (act === 'overlay') {
       recordSnapshot();
       const currentlyHasOverlay = el.classList.contains('glass-card');
@@ -607,9 +613,9 @@ let swapTargetCard = null;
 
 document.addEventListener('pointerdown', (e) => {
   if (!isEditorActive || !isSelectorMode) return;
-  if (e.target.closest('.canva-handle, .canva-more-btn, .canva-more-popover, #editor-panel, #editor-dock, #selector-mode-banner, #media-card-modal, #photo-frame-modal, #admin-login-modal, button, a, input, select, textarea')) return;
+  if (e.target.closest('.canva-handle, .canva-more-btn, .canva-more-popover, #editor-panel, #editor-dock, #selector-mode-banner, #media-card-modal, #photo-frame-modal, #admin-login-modal, #contact-editor-modal, #cta-btn-modal, #contact-editor-modal, #cta-btn-modal, input, select, textarea') || (e.target.closest('button, a') && !e.target.closest('#hero-cta-group .btn'))) return;
 
-  const targetBox = e.target.closest('.photo-frame-widget, .glass-card, .text-plain-box, .float-card, .hero, .sub-block');
+  const targetBox = e.target.closest('#hero-cta-group .btn, .photo-frame-widget, .glass-card, .text-plain-box, .float-card, .hero, .sub-block');
   if (!targetBox || !targetBox.id) return;
 
   selectElementForInspector(targetBox);
@@ -1013,9 +1019,31 @@ document.addEventListener('click', (e) => {
   }
 
   const pageTrigger = e.target.closest('[data-page-link]');
-  if (pageTrigger && pageTrigger.dataset.pageLink && !isEditorActive) {
-    e.preventDefault();
-    switchPage(pageTrigger.dataset.pageLink, true);
+  if (pageTrigger && !isSelectorMode) {
+    if (isEditorActive && document.activeElement === pageTrigger && e.detail > 1) {
+      return;
+    }
+    const extUrl = pageTrigger.dataset.externalUrl;
+    if (extUrl) {
+      e.preventDefault();
+      window.open(extUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    const targetPg = pageTrigger.dataset.pageLink;
+    if (targetPg) {
+      e.preventDefault();
+      const exists = appData.pages.some(p => p.id === targetPg);
+      if (exists) {
+        switchPage(targetPg, true);
+      } else {
+        const fallback = appData.pages.find(p =>
+          (targetPg === 'proyek' && /proyek|tugas/i.test(p.title)) ||
+          (targetPg === 'kontak' && /kontak|hubungi/i.test(p.title))
+        );
+        if (fallback) switchPage(fallback.id, true);
+      }
+      return;
+    }
   }
 
   const rmBtn = e.target.closest('[data-remove-target]');
@@ -1398,7 +1426,7 @@ document.getElementById('export-html-btn')?.addEventListener('click', async () =
   const cloneDoc = document.documentElement.cloneNode(true);
   cloneDoc.querySelector('body')?.classList.remove('editor-active', 'selector-mode-active', 'drawer-open');
   cloneDoc.querySelector('body')?.style.removeProperty('padding-bottom');
-  cloneDoc.querySelectorAll('#editor-dock, #admin-preview-dock, #editor-panel, #selector-mode-banner, #cloud-toast, #smart-guide-v, #smart-guide-h, .page-length-bar, .canva-resize-overlay, #media-card-modal, #photo-frame-modal, #admin-login-modal, .nav-admin-login-item, .delete-section-btn, .delete-page-nav-btn, .card-editor-tools, .editor-only-inline').forEach(el => el.remove());
+  cloneDoc.querySelectorAll('#editor-dock, #admin-preview-dock, #editor-panel, #selector-mode-banner, #cloud-toast, #smart-guide-v, #smart-guide-h, .page-length-bar, .canva-resize-overlay, #media-card-modal, #photo-frame-modal, #admin-login-modal, #contact-editor-modal, #cta-btn-modal, .nav-admin-login-item, .delete-section-btn, .delete-page-nav-btn, .card-editor-tools, .editor-only-inline').forEach(el => el.remove());
   cloneDoc.querySelectorAll('[contenteditable]').forEach(el => el.removeAttribute('contenteditable'));
 
   if (cssText) {
@@ -1455,10 +1483,155 @@ const contactForm = document.getElementById('contact-form');
 const formStatus = document.getElementById('form-status');
 contactForm?.addEventListener('submit', (e) => {
   e.preventDefault();
-  const namaIn = document.getElementById('nama');
-  if (formStatus) formStatus.textContent = 'Terima kasih, ' + (namaIn?.value.trim() || 'Pengunjung') + '! Pesan Anda telah diterima.';
+  const namaVal = document.getElementById('nama')?.value.trim() || 'Pengunjung';
+  const emailVal = document.getElementById('email')?.value.trim() || '';
+  const pesanVal = document.getElementById('pesan')?.value.trim() || '';
+  const fCfg = appData.contactConfig?.form || {};
+  const tplMsg = fCfg.successMessage || 'Terima kasih, {nama}! Pesan Anda telah diterima.';
+  if (formStatus) formStatus.textContent = tplMsg.replace('{nama}', namaVal);
+
+  if (fCfg.targetEmail && fCfg.targetEmail.trim()) {
+    const subj = encodeURIComponent(`Pesan Portofolio dari ${namaVal}`);
+    const body = encodeURIComponent(`Nama: ${namaVal}
+Email: ${emailVal}
+
+Pesan:
+${pesanVal}`);
+    window.open(`mailto:${fCfg.targetEmail.trim()}?subject=${subj}&body=${body}`, '_blank');
+  }
+
   contactForm.reset();
-  setTimeout(() => { if (formStatus) formStatus.textContent = ''; }, 4000);
+  setTimeout(() => { if (formStatus) formStatus.textContent = ''; }, 4500);
+});
+
+// =========================================================
+// EDITOR INFO KONTAK, FORM PESAN & TOMBOL BERANDA (v14)
+// =========================================================
+let editingCtaBtnId = '';
+
+function openCtaButtonModal(btnId) {
+  editingCtaBtnId = btnId;
+  const btn = document.getElementById(btnId);
+  if (!btn) return;
+  const cfg = (appData.heroButtons && appData.heroButtons[btnId]) || {};
+  const labelIn = document.getElementById('cta-btn-label');
+  const pageSel = document.getElementById('cta-btn-target-page');
+  const extIn = document.getElementById('cta-btn-external-url');
+
+  if (labelIn) labelIn.value = btn.textContent.trim();
+  if (pageSel) {
+    pageSel.innerHTML = '';
+    appData.pages.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.title;
+      pageSel.appendChild(opt);
+    });
+    pageSel.value = cfg.targetPage || btn.dataset.pageLink || appData.pages[0]?.id || 'proyek';
+  }
+  if (extIn) extIn.value = cfg.externalUrl || '';
+  document.getElementById('cta-btn-modal')?.classList.remove('hidden');
+}
+
+document.getElementById('close-cta-modal')?.addEventListener('click', () => document.getElementById('cta-btn-modal')?.classList.add('hidden'));
+document.getElementById('cancel-cta-btn')?.addEventListener('click', () => document.getElementById('cta-btn-modal')?.classList.add('hidden'));
+
+document.getElementById('save-cta-btn')?.addEventListener('click', () => {
+  if (!editingCtaBtnId) return;
+  const label = document.getElementById('cta-btn-label')?.value.trim() || 'Tombol';
+  const targetPage = document.getElementById('cta-btn-target-page')?.value || 'proyek';
+  const externalUrl = document.getElementById('cta-btn-external-url')?.value.trim() || '';
+
+  recordSnapshot();
+  appData.texts[editingCtaBtnId] = label;
+  appData.heroButtons = appData.heroButtons || {};
+  appData.heroButtons[editingCtaBtnId] = { targetPage, externalUrl };
+  document.getElementById('cta-btn-modal')?.classList.add('hidden');
+  persistAndRender();
+});
+
+function renderContactEditorRows(items) {
+  const container = document.getElementById('ce-items-editor');
+  if (!container) return;
+  container.innerHTML = '';
+  items.forEach((item, idx) => {
+    const row = document.createElement('div');
+    row.className = 'ce-row-card';
+    row.innerHTML = `
+      <input type="text" class="ce-in-icon" value="${item.icon || '📞'}" placeholder="Ikon" title="Ikon Emoji">
+      <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:4px;">
+        <input type="text" class="ce-in-label" value="${item.label || ''}" placeholder="Label (misal: WhatsApp)">
+        <input type="text" class="ce-in-val" value="${item.value || ''}" placeholder="Isi (misal: 0812...)">
+      </div>
+      <button type="button" class="mini-tool-btn del" data-ce-del="${idx}" title="Hapus Kontak">🗑️</button>
+      <input type="text" class="ce-row-url ce-in-url" value="${item.url || ''}" placeholder="Link tujuan opsional (misal: https://wa.me/628... atau mailto:...)">
+    `;
+    row.querySelector('[data-ce-del]')?.addEventListener('click', () => {
+      const current = collectContactEditorRows();
+      current.splice(idx, 1);
+      renderContactEditorRows(current);
+    });
+    container.appendChild(row);
+  });
+}
+
+function collectContactEditorRows() {
+  const rows = Array.from(document.querySelectorAll('#ce-items-editor .ce-row-card'));
+  return rows.map((r, idx) => ({
+    id: 'ci-' + (idx + 1),
+    icon: r.querySelector('.ce-in-icon')?.value.trim() || '📞',
+    label: r.querySelector('.ce-in-label')?.value.trim() || 'Kontak',
+    value: r.querySelector('.ce-in-val')?.value.trim() || '',
+    url: r.querySelector('.ce-in-url')?.value.trim() || ''
+  })).filter(it => it.value || it.label);
+}
+
+function openContactEditorModal() {
+  const cfg = appData.contactConfig || { items: [], form: {} };
+  const fCfg = cfg.form || {};
+  renderContactEditorRows(cfg.items || []);
+
+  document.getElementById('ce-form-heading').value = appData.texts['cf-heading'] || fCfg.heading || 'Kirim Pesan Langsung';
+  document.getElementById('ce-ph-nama').value = fCfg.placeholderNama || 'Nama Anda';
+  document.getElementById('ce-ph-email').value = fCfg.placeholderEmail || 'Email Anda';
+  document.getElementById('ce-ph-pesan').value = fCfg.placeholderPesan || 'Tulis pesan Anda...';
+  document.getElementById('ce-btn-text').value = fCfg.submitText || 'Kirim Pesan';
+  document.getElementById('ce-success-msg').value = fCfg.successMessage || 'Terima kasih, {nama}! Pesan Anda telah diterima.';
+  document.getElementById('ce-target-email').value = fCfg.targetEmail || '';
+
+  document.getElementById('contact-editor-modal')?.classList.remove('hidden');
+}
+
+document.getElementById('open-contact-editor-btn')?.addEventListener('click', openContactEditorModal);
+document.getElementById('quick-add-contact-btn')?.addEventListener('click', openContactEditorModal);
+document.getElementById('close-contact-modal')?.addEventListener('click', () => document.getElementById('contact-editor-modal')?.classList.add('hidden'));
+document.getElementById('cancel-contact-editor-btn')?.addEventListener('click', () => document.getElementById('contact-editor-modal')?.classList.add('hidden'));
+
+document.getElementById('ce-add-row-btn')?.addEventListener('click', () => {
+  const current = collectContactEditorRows();
+  current.push({ id: 'ci-' + Date.now(), icon: '📱', label: 'WhatsApp', value: '', url: '' });
+  renderContactEditorRows(current);
+});
+
+document.getElementById('save-contact-editor-btn')?.addEventListener('click', () => {
+  recordSnapshot();
+  const items = collectContactEditorRows();
+  const heading = document.getElementById('ce-form-heading')?.value.trim() || 'Kirim Pesan Langsung';
+  const placeholderNama = document.getElementById('ce-ph-nama')?.value.trim() || 'Nama Anda';
+  const placeholderEmail = document.getElementById('ce-ph-email')?.value.trim() || 'Email Anda';
+  const placeholderPesan = document.getElementById('ce-ph-pesan')?.value.trim() || 'Tulis pesan Anda...';
+  const submitText = document.getElementById('ce-btn-text')?.value.trim() || 'Kirim Pesan';
+  const successMessage = document.getElementById('ce-success-msg')?.value.trim() || 'Terima kasih, {nama}! Pesan Anda telah diterima.';
+  const targetEmail = document.getElementById('ce-target-email')?.value.trim() || '';
+
+  appData.texts['cf-heading'] = heading;
+  appData.contactConfig = {
+    items,
+    form: { heading, placeholderNama, placeholderEmail, placeholderPesan, submitText, successMessage, targetEmail }
+  };
+
+  document.getElementById('contact-editor-modal')?.classList.add('hidden');
+  persistAndRender();
 });
 
 // =========================================================

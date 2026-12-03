@@ -35,6 +35,26 @@ let appData = {
   photoFrames: {},
   hiddenBlocks: [],
   pageHeights: {},
+  heroButtons: {
+    'hero-btn-proyek': { targetPage: 'proyek', externalUrl: '' },
+    'hero-btn-kontak': { targetPage: 'kontak', externalUrl: '' }
+  },
+  contactConfig: {
+    items: [
+      { id: 'ci-1', icon: '📧', label: 'Email', value: 'hamztechlab@gmail.com', url: 'mailto:hamztechlab@gmail.com' },
+      { id: 'ci-2', icon: '💻', label: 'GitHub', value: 'github.com/ilham-tkj', url: 'https://github.com/ilham-tkj' },
+      { id: 'ci-3', icon: '▶️', label: 'YouTube', value: 'HAMZ Techlab (@hamztechlab)', url: 'https://youtube.com/@hamztechlab' }
+    ],
+    form: {
+      heading: 'Kirim Pesan Langsung',
+      placeholderNama: 'Nama Anda',
+      placeholderEmail: 'Email Anda',
+      placeholderPesan: 'Tulis pesan Anda...',
+      submitText: 'Kirim Pesan',
+      successMessage: 'Terima kasih, {nama}! Pesan Anda telah diterima.',
+      targetEmail: ''
+    }
+  },
   mediaCards: [
     {
       id: 'mc-default-1',

@@ -22,6 +22,8 @@ function renderAllUI() {
   applyElementStyles();
   applyTextEdits();
   applyHiddenBlocks();
+  renderContactSection();
+  applyHeroButtonsConfig();
   switchPage(currentPageId, false);
   syncEditorModeAttributes();
   updateHistoryButtons();
@@ -677,4 +679,66 @@ function syncEditorModeAttributes() {
   document.querySelectorAll('.editable, .nav-page-btn').forEach(el => {
     el.setAttribute('contenteditable', isEditorActive && !isSelectorMode ? 'true' : 'false');
   });
+}
+
+
+function applyHeroButtonsConfig() {
+  const cfg = appData.heroButtons || {};
+  Object.keys(cfg).forEach(btnId => {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+    const item = cfg[btnId] || {};
+    if (item.targetPage) btn.dataset.pageLink = item.targetPage;
+    if (item.externalUrl) btn.dataset.externalUrl = item.externalUrl;
+    else delete btn.dataset.externalUrl;
+  });
+}
+
+function renderContactSection() {
+  const listEl = document.getElementById('contact-items-list');
+  const cfg = appData.contactConfig || {};
+  const items = Array.isArray(cfg.items) ? cfg.items : [];
+  const formCfg = cfg.form || {};
+
+  if (listEl) {
+    listEl.innerHTML = '';
+    if (items.length === 0) {
+      listEl.innerHTML = '<p style="font-size:0.88rem;color:var(--text-muted);">Belum ada kontak ditambahkan.</p>';
+    } else {
+      items.forEach(item => {
+        const hasUrl = Boolean(item.url && item.url.trim());
+        const row = document.createElement(hasUrl ? 'a' : 'div');
+        row.className = 'contact-item-row';
+        if (hasUrl) {
+          row.href = item.url.trim();
+          if (!item.url.trim().startsWith('mailto:') && !item.url.trim().startsWith('tel:')) {
+            row.target = '_blank';
+            row.rel = 'noopener noreferrer';
+          }
+        }
+        row.innerHTML = `
+          <span class="contact-item-icon">${item.icon || '📞'}</span>
+          <div class="contact-item-meta">
+            <span class="contact-item-label">${item.label || 'Kontak'}</span>
+            <span class="contact-item-val">${item.value || ''}</span>
+          </div>
+        `;
+        listEl.appendChild(row);
+      });
+    }
+  }
+
+  const namaIn = document.getElementById('nama');
+  const emailIn = document.getElementById('email');
+  const pesanIn = document.getElementById('pesan');
+  const submitBtn = document.getElementById('cf-submit-btn');
+  const headingEl = document.getElementById('cf-heading');
+
+  if (headingEl && formCfg.heading && appData.texts['cf-heading'] === undefined) {
+    headingEl.textContent = formCfg.heading;
+  }
+  if (namaIn) namaIn.placeholder = formCfg.placeholderNama || 'Nama Anda';
+  if (emailIn) emailIn.placeholder = formCfg.placeholderEmail || 'Email Anda';
+  if (pesanIn) pesanIn.placeholder = formCfg.placeholderPesan || 'Tulis pesan Anda...';
+  if (submitBtn) submitBtn.textContent = formCfg.submitText || 'Kirim Pesan';
 }

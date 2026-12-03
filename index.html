@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Portofolio | Hamz</title>
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 
@@ -39,9 +39,9 @@
           <p class="tagline editable" data-key="hero-tagline">Halo, saya</p>
           <h1 class="editable" data-key="hero-title">Ilham Pangestu</h1>
           <p class="subtitle editable" data-key="hero-sub">Pelajar TJKT &bull; Antusias Hardware PC &bull; IoT &amp; Web Developer</p>
-          <div class="hero-buttons">
-            <button type="button" class="btn primary" data-page-link="proyek">Lihat Proyek &amp; Tugas</button>
-            <button type="button" class="btn secondary" data-page-link="kontak">Hubungi Saya</button>
+          <div class="hero-buttons" id="hero-cta-group">
+            <button type="button" id="hero-btn-proyek" class="btn primary editable" data-key="hero-btn-proyek" data-page-link="proyek">Lihat Proyek &amp; Tugas</button>
+            <button type="button" id="hero-btn-kontak" class="btn secondary editable" data-key="hero-btn-kontak" data-page-link="kontak">Hubungi Saya</button>
           </div>
         </div>
 
@@ -130,14 +130,30 @@
     <section class="page-view" id="page-kontak" data-page-id="kontak">
       <div class="sub-block" id="sub-kontak-form" data-block-id="sub-kontak-form">
         <button type="button" class="delete-section-btn" data-remove-target="sub-kontak-form">🗑️ Hapus Bagian</button>
-        <h2 class="section-title editable" data-key="con-title">Hubungi Saya</h2>
-        <form class="contact-form glass-card" id="contact-form">
-          <input type="text" id="nama" placeholder="Nama Anda" required>
-          <input type="email" id="email" placeholder="Email Anda" required>
-          <textarea id="pesan" rows="4" placeholder="Tulis pesan Anda..." required></textarea>
-          <button type="submit" class="btn primary">Kirim Pesan</button>
-          <p id="form-status" class="form-status"></p>
-        </form>
+        <div class="section-top-bar">
+          <h2 class="section-title editable" data-key="con-title">Hubungi Saya</h2>
+          <button type="button" class="btn primary sm editor-only-inline" id="open-contact-editor-btn">✏️ Edit Info Kontak &amp; Form</button>
+        </div>
+
+        <div class="contact-layout-grid" id="contact-layout-grid">
+          <!-- Kartu Info Kontak Saya -->
+          <div class="glass-card contact-info-card" id="contact-info-card">
+            <h3 class="editable" data-key="con-info-title">Info Kontak &amp; Sosial Media</h3>
+            <p class="contact-info-sub editable" data-key="con-info-sub">Silakan hubungi saya melalui salah satu kontak di bawah ini atau kirimkan pesan langsung lewat formulir.</p>
+            <div id="contact-items-list" class="contact-items-list"></div>
+            <button type="button" class="btn secondary sm editor-only-inline" id="quick-add-contact-btn" style="margin-top:0.85rem;width:100%;">+ Tambah / Kelola Kontak</button>
+          </div>
+
+          <!-- Form Pesan yang Dapat Diedit -->
+          <form class="contact-form glass-card" id="contact-form">
+            <h3 id="cf-heading" class="editable" data-key="cf-heading">Kirim Pesan Langsung</h3>
+            <input type="text" id="nama" placeholder="Nama Anda" required>
+            <input type="email" id="email" placeholder="Email Anda" required>
+            <textarea id="pesan" rows="4" placeholder="Tulis pesan Anda..." required></textarea>
+            <button type="submit" id="cf-submit-btn" class="btn primary">Kirim Pesan</button>
+            <p id="form-status" class="form-status"></p>
+          </form>
+        </div>
       </div>
       <div class="page-dynamic-area" data-page-area="kontak"></div>
     </section>
@@ -474,12 +490,62 @@
     </div>
   </div>
 
+  <!-- MODAL EDITOR INFO KONTAK & FORM PESAN -->
+  <div id="contact-editor-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box glass-card" style="max-width:520px;max-height:88vh;overflow-y:auto;">
+      <div class="modal-top">
+        <h3>📇 Edit Info Kontak &amp; Form Pesan</h3>
+        <button type="button" id="close-contact-modal" class="modal-x">&times;</button>
+      </div>
+
+      <label class="field-lbl">Daftar Kontak Saya (Email, WhatsApp, GitHub, Instagram, dll.)</label>
+      <div id="ce-items-editor" class="ce-items-editor"></div>
+      <button type="button" id="ce-add-row-btn" class="btn secondary sm full" style="margin-top:0.4rem;">+ Tambah Item Kontak</button>
+
+      <hr class="ed-divider">
+
+      <label class="field-lbl">Pengaturan Form Pesan</label>
+      <input type="text" id="ce-form-heading" placeholder="Judul Form (misal: Kirim Pesan Langsung)">
+      <input type="text" id="ce-ph-nama" placeholder="Placeholder Kolom Nama (misal: Nama Anda)">
+      <input type="text" id="ce-ph-email" placeholder="Placeholder Kolom Email (misal: Email Anda)">
+      <input type="text" id="ce-ph-pesan" placeholder="Placeholder Kolom Pesan (misal: Tulis pesan Anda...)">
+      <input type="text" id="ce-btn-text" placeholder="Teks Tombol Kirim (misal: Kirim Pesan)">
+      <input type="text" id="ce-success-msg" placeholder="Pesan Konfirmasi Setelah Terkirim">
+      <input type="email" id="ce-target-email" placeholder="Email Tujuan Penerima Pesan (opsional, misal: ilham@email.com)">
+
+      <div class="btn-grid" style="margin-top:0.85rem;">
+        <button type="button" id="save-contact-editor-btn" class="btn primary">💾 Simpan Perubahan</button>
+        <button type="button" id="cancel-contact-editor-btn" class="btn secondary">Batal</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL ATUR TOMBOL BERANDA -->
+  <div id="cta-btn-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box glass-card">
+      <div class="modal-top">
+        <h3>🔘 Pengaturan Tombol Beranda</h3>
+        <button type="button" id="close-cta-modal" class="modal-x">&times;</button>
+      </div>
+      <label class="field-lbl">Teks Tombol</label>
+      <input type="text" id="cta-btn-label" placeholder="Lihat Proyek & Tugas">
+      <label class="field-lbl">Halaman Tujuan Saat Diklik</label>
+      <select id="cta-btn-target-page"></select>
+      <label class="field-lbl">Atau URL Eksternal (Opsional, isi jika ingin ke link luar)</label>
+      <input type="url" id="cta-btn-external-url" placeholder="https://...">
+      <div class="btn-grid" style="margin-top:0.85rem;">
+        <button type="button" id="save-cta-btn" class="btn primary">💾 Simpan Tombol</button>
+        <button type="button" id="cancel-cta-btn" class="btn secondary">Batal</button>
+      </div>
+    </div>
+  </div>
+
   <footer>
     <p class="editable" data-key="footer-text">&copy; 2026 Ilham Pangestu (@hamztechlab). Dibuat dengan HTML, CSS, &amp; JS.</p>
   </footer>
 
-  <script src="cms-core.js?v=13"></script>
-  <script src="cms-render.js?v=13"></script>
-  <script src="cms-events.js?v=13"></script>
+  <script src="cms-core.js?v=14"></script>
+  <script src="cms-render.js?v=14"></script>
+  <script src="cms-events.js?v=14"></script>
 </body>
 </html>
