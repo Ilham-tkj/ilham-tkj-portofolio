@@ -196,6 +196,67 @@ function clearElementSelection() {
   removeCanvaOverlay();
 }
 
+
+function swapOrMoveSubBlock(subIdA, subIdB = null, direction = 0) {
+  const page = appData.pages.find(p => p.id === currentPageId);
+  const domSubs = Array.from(document.querySelectorAll(`#page-${currentPageId} .sub-block[id]`))
+    .filter(el => !appData.hiddenBlocks.includes(el.id));
+
+  let orderIds = (page?.subs || []).map(s => s.id).filter(id => domSubs.some(el => el.id === id));
+  domSubs.forEach(el => {
+    if (!orderIds.includes(el.id)) orderIds.push(el.id);
+  });
+
+  const idxA = orderIds.indexOf(subIdA);
+  if (idxA === -1) return false;
+
+  let idxB = -1;
+  if (subIdB) {
+    idxB = orderIds.indexOf(subIdB);
+  } else if (direction !== 0) {
+    idxB = idxA + direction;
+  }
+
+  if (idxB < 0 || idxB >= orderIds.length || idxA === idxB) return false;
+
+  const temp = orderIds[idxA];
+  orderIds[idxA] = orderIds[idxB];
+  orderIds[idxB] = temp;
+
+  if (page && Array.isArray(page.subs)) {
+    const subMap = new Map(page.subs.map(s => [s.id, s]));
+    const reorderedSubs = [];
+    orderIds.forEach(id => {
+      if (subMap.has(id)) {
+        reorderedSubs.push(subMap.get(id));
+        subMap.delete(id);
+      }
+    });
+    subMap.forEach(s => reorderedSubs.push(s));
+    page.subs = reorderedSubs;
+  }
+
+  if (Array.isArray(appData.dynamicSubs)) {
+    const dynMap = new Map(appData.dynamicSubs.map(s => [s.id, s]));
+    const otherPageDyns = appData.dynamicSubs.filter(s => s.pageId !== currentPageId);
+    const reorderedDyns = [];
+    orderIds.forEach(id => {
+      if (dynMap.has(id)) {
+        reorderedDyns.push(dynMap.get(id));
+        dynMap.delete(id);
+      }
+    });
+    dynMap.forEach(s => {
+      if (s.pageId === currentPageId) reorderedDyns.push(s);
+    });
+    appData.dynamicSubs = [...otherPageDyns, ...reorderedDyns];
+  }
+
+  appData.subOrder = appData.subOrder || {};
+  appData.subOrder[currentPageId] = orderIds;
+  return true;
+}
+
 function attachCanvaResizeHandles(el) {
   removeCanvaOverlay();
   if (!el || !isSelectorMode) return;
@@ -221,11 +282,12 @@ function attachCanvaResizeHandles(el) {
   const isPhotoWidget = el.classList.contains('photo-frame-widget');
 
   const isMediaCard = el.classList.contains('media-card');
+  const isSubBlock = el.classList.contains('sub-block');
   popover.innerHTML = `
     <label>👻 Transparansi (<span class="pop-op-lbl">${curOpacity}%</span>)
       <input type="range" class="pop-op-range" min="15" max="100" value="${curOpacity}">
     </label>
-    ${isMediaCard ? `
+    ${(isMediaCard || isSubBlock) ? `
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
         <button type="button" class="canva-pop-btn" data-pop-act="move-up">⬆️ Naik</button>
         <button type="button" class="canva-pop-btn" data-pop-act="move-down">⬇️ Turun</button>
@@ -255,23 +317,37 @@ function attachCanvaResizeHandles(el) {
     const act = actBtn.dataset.popAct;
 
     if (act === 'move-up' || act === 'move-down') {
-      const idx = appData.mediaCards.findIndex(c => c.id === el.id);
-      if (idx !== -1) {
-        const grp = appData.mediaCards[idx].group;
-        const sameGrpIndices = appData.mediaCards
-          .map((c, i) => (c.group === grp ? i : -1))
-          .filter(i => i !== -1);
-        const posInGrp = sameGrpIndices.indexOf(idx);
-        const targetPos = act === 'move-up' ? posInGrp - 1 : posInGrp + 1;
-        if (targetPos >= 0 && targetPos < sameGrpIndices.length) {
-          recordSnapshot();
-          const swapIdx = sameGrpIndices[targetPos];
-          const tmp = appData.mediaCards[idx];
-          appData.mediaCards[idx] = appData.mediaCards[swapIdx];
-          appData.mediaCards[swapIdx] = tmp;
+      const dir = act === 'move-up' ? -1 : 1;
+      if (el.classList.contains('sub-block')) {
+        recordSnapshot();
+        if (swapOrMoveSubBlock(el.id, null, dir)) {
           persistAndRender();
           if (typeof pushDataToFirebase === 'function') pushDataToFirebase(true);
-          selectElementForInspector(document.getElementById(el.id));
+          const refreshed = document.getElementById(el.id);
+          if (refreshed) {
+            selectElementForInspector(refreshed);
+            refreshed.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        }
+      } else {
+        const idx = appData.mediaCards.findIndex(c => c.id === el.id);
+        if (idx !== -1) {
+          const grp = appData.mediaCards[idx].group;
+          const sameGrpIndices = appData.mediaCards
+            .map((c, i) => (c.group === grp ? i : -1))
+            .filter(i => i !== -1);
+          const posInGrp = sameGrpIndices.indexOf(idx);
+          const targetPos = posInGrp + dir;
+          if (targetPos >= 0 && targetPos < sameGrpIndices.length) {
+            recordSnapshot();
+            const swapIdx = sameGrpIndices[targetPos];
+            const tmp = appData.mediaCards[idx];
+            appData.mediaCards[idx] = appData.mediaCards[swapIdx];
+            appData.mediaCards[swapIdx] = tmp;
+            persistAndRender();
+            if (typeof pushDataToFirebase === 'function') pushDataToFirebase(true);
+            selectElementForInspector(document.getElementById(el.id));
+          }
         }
       }
     } else if (act === 'overlay') {
@@ -488,6 +564,17 @@ document.addEventListener('pointermove', (e) => {
         card.classList.add('drag-swap-target');
       }
     });
+  } else if (activeDragEl.classList.contains('sub-block')) {
+    document.querySelectorAll('.drag-swap-target').forEach(x => x.classList.remove('drag-swap-target'));
+    swapTargetCard = null;
+    document.querySelectorAll(`#page-${currentPageId} .sub-block[id]`).forEach(blk => {
+      if (blk === activeDragEl || appData.hiddenBlocks.includes(blk.id)) return;
+      const r = blk.getBoundingClientRect();
+      if (e.clientY >= r.top && e.clientY <= r.bottom) {
+        swapTargetCard = blk;
+        blk.classList.add('drag-swap-target');
+      }
+    });
   }
 }, { passive: false });
 
@@ -521,6 +608,9 @@ document.addEventListener('pointerup', () => {
       persistAndRender();
       if (typeof pushDataToFirebase === 'function') pushDataToFirebase(true);
     } else if (isFlowCard) {
+      if (activeDragEl.classList.contains('sub-block') && swapTargetCard && swapTargetCard.classList.contains('sub-block')) {
+        swapOrMoveSubBlock(activeDragEl.id, swapTargetCard.id, 0);
+      }
       if (appData.elementStyles[activeDragEl.id]) {
         delete appData.elementStyles[activeDragEl.id].txNorm;
         delete appData.elementStyles[activeDragEl.id].tyNorm;
@@ -529,6 +619,8 @@ document.addEventListener('pointerup', () => {
       }
       persistAndRender();
       if (typeof pushDataToFirebase === 'function') pushDataToFirebase(true);
+      const refreshedEl = document.getElementById(activeDragEl.id);
+      if (refreshedEl) selectElementForInspector(refreshedEl);
     } else {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); } catch {}
       if (typeof pushDataToFirebase === 'function') pushDataToFirebase(true);

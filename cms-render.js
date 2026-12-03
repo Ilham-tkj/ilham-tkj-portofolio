@@ -16,6 +16,7 @@ function renderAllUI() {
   applyTheme();
   renderNavigation();
   renderDynamicSubSections();
+  applySubBlockOrdering();
   renderMediaCards();
   renderPhotoFrames();
   applyElementStyles();
@@ -221,6 +222,26 @@ function switchPage(pageId, scrollToTop = true) {
   renderSubNavPills();
   applyPageHeights();
   if (scrollToTop) window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+
+function applySubBlockOrdering() {
+  const orderMap = appData.subOrder || {};
+  Object.keys(orderMap).forEach(pid => {
+    const pageSec = document.getElementById('page-' + pid);
+    const ids = orderMap[pid];
+    if (!pageSec || !Array.isArray(ids) || ids.length === 0) return;
+
+    const dynArea = pageSec.querySelector('.page-dynamic-area');
+    const targetParent = dynArea || pageSec;
+
+    ids.forEach(subId => {
+      const el = document.getElementById(subId);
+      if (el && pageSec.contains(el)) {
+        targetParent.appendChild(el);
+      }
+    });
+  });
 }
 
 function renderDynamicSubSections() {
