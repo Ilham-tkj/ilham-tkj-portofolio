@@ -22,7 +22,20 @@ function openMediaCardModal(existing = null) {
     if (heading) heading.textContent = '✏️ Edit Kartu Teks / Media';
     if (kindSel) kindSel.value = existing.kind || 'media';
     if (tplSel) tplSel.value = existing.template || 'fullbleed';
-    if (grpSel) grpSel.value = existing.group === 'proyek' || existing.group === 'tugas' ? existing.group : 'active-page';
+    if (grpSel) {
+      grpSel.innerHTML = `
+        <option value="proyek">Proyek &amp; Tugas Pilihan</option>
+        <option value="tugas">Arsip Tugas &amp; Praktikum</option>
+        <option value="active-page">Halaman yang Sedang Dibuka</option>
+      `;
+      (appData.dynamicSubs || []).filter(s => s.title).forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = 'sub-target:' + s.id;
+        opt.textContent = 'Sub-Konten: ' + s.title;
+        grpSel.appendChild(opt);
+      });
+      grpSel.value = existing.group || 'proyek';
+    }
     if (badgeIn) badgeIn.value = existing.badge;
     if (titleIn) titleIn.value = existing.title;
     if (descIn) descIn.value = existing.desc;
@@ -35,7 +48,20 @@ function openMediaCardModal(existing = null) {
     if (heading) heading.textContent = '🖼️ Tambah Kartu Teks & Media';
     if (kindSel) kindSel.value = 'media';
     if (tplSel) tplSel.value = 'bento';
-    if (grpSel) grpSel.value = currentPageId === 'proyek' ? 'proyek' : 'active-page';
+    if (grpSel) {
+      grpSel.innerHTML = `
+        <option value="proyek">Proyek &amp; Tugas Pilihan</option>
+        <option value="tugas">Arsip Tugas &amp; Praktikum</option>
+        <option value="active-page">Halaman yang Sedang Dibuka</option>
+      `;
+      (appData.dynamicSubs || []).filter(s => s.title).forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = 'sub-target:' + s.id;
+        opt.textContent = 'Sub-Konten: ' + s.title;
+        grpSel.appendChild(opt);
+      });
+      grpSel.value = currentPageId === 'proyek' ? 'proyek' : 'active-page';
+    }
     if (badgeIn) badgeIn.value = '';
     if (titleIn) titleIn.value = '';
     if (descIn) descIn.value = '';
@@ -200,12 +226,9 @@ function clearElementSelection() {
 function swapOrMoveSubBlock(subIdA, subIdB = null, direction = 0) {
   const page = appData.pages.find(p => p.id === currentPageId);
   const domSubs = Array.from(document.querySelectorAll(`#page-${currentPageId} .sub-block[id]`))
-    .filter(el => !appData.hiddenBlocks.includes(el.id));
+    .filter(el => !appData.hiddenBlocks.includes(el.id) && !el.classList.contains('hidden'));
 
-  let orderIds = (page?.subs || []).map(s => s.id).filter(id => domSubs.some(el => el.id === id));
-  domSubs.forEach(el => {
-    if (!orderIds.includes(el.id)) orderIds.push(el.id);
-  });
+  let orderIds = domSubs.map(el => el.id);
 
   const idxA = orderIds.indexOf(subIdA);
   if (idxA === -1) return false;

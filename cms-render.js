@@ -232,13 +232,15 @@ function applySubBlockOrdering() {
     const ids = orderMap[pid];
     if (!pageSec || !Array.isArray(ids) || ids.length === 0) return;
 
-    const dynArea = pageSec.querySelector('.page-dynamic-area');
-    const targetParent = dynArea || pageSec;
-
+    const lengthBar = pageSec.querySelector('.page-length-bar');
     ids.forEach(subId => {
       const el = document.getElementById(subId);
       if (el && pageSec.contains(el)) {
-        targetParent.appendChild(el);
+        if (lengthBar && lengthBar.parentElement === pageSec) {
+          pageSec.insertBefore(el, lengthBar);
+        } else {
+          pageSec.appendChild(el);
+        }
       }
     });
   });
@@ -303,6 +305,19 @@ function renderMediaCards() {
     let targetContainer = proyekGrid;
     if (card.group === 'tugas') {
       targetContainer = tugasGrid;
+    } else if (card.group && card.group.startsWith('sub-target:')) {
+      const targetSubId = card.group.replace('sub-target:', '');
+      const targetSubEl = document.getElementById(targetSubId);
+      if (targetSubEl) {
+        let subGrid = targetSubEl.querySelector('.sub-media-grid');
+        if (!subGrid) {
+          subGrid = document.createElement('div');
+          subGrid.className = 'grid-cards sub-media-grid';
+          subGrid.style.marginTop = '1rem';
+          targetSubEl.appendChild(subGrid);
+        }
+        targetContainer = subGrid;
+      }
     } else if (card.group !== 'proyek') {
       const pageArea = document.querySelector(`.page-dynamic-area[data-page-area="${card.group}"]`);
       if (pageArea) {
